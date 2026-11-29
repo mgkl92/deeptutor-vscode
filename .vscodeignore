@@ -1,6 +1,7 @@
 # Ship only what the extension needs at runtime.
 .vscode/**
 .vscode-test/**
+.vscode-test.mjs
 src/**
 vendor/**
 scripts/**
