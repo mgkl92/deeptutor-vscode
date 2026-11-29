@@ -1,21 +1,27 @@
 import * as vscode from "vscode";
 
 import { BackendController } from "./backend/vscode-glue";
+import { ChatController } from "./panel/ChatController";
 import { ChatViewProvider } from "./panel/ChatViewProvider";
+import type { HostToWebview } from "./shared/messages";
 
 const VIEW_ID = "deeptutor.chat";
 
 export function activate(context: vscode.ExtensionContext): void {
-  let backend: BackendController | undefined;
-  const provider = new ChatViewProvider(context.extensionUri, () => {
-    // The panel just (re)connected: bring it up to date instead of making it wait
-    // for the next transition.
-    if (backend) provider.post({ type: "backendState", state: backend.state });
+  // One indirection so the supervisors can push before/after the view resolves.
+  const sink = { post: (_message: HostToWebview): void => {} };
+  const backend = new BackendController((state) => sink.post({ type: "backendState", state }));
+  const chat = new ChatController(backend);
+  const provider = new ChatViewProvider(context.extensionUri, (message) => {
+    void chat.handle(message);
   });
-  backend = new BackendController((state) => provider.post({ type: "backendState", state }));
+
+  sink.post = (message) => provider.post(message);
+  chat.attach((message) => sink.post(message));
 
   context.subscriptions.push(
     backend,
+    chat,
     vscode.window.registerWebviewViewProvider(VIEW_ID, provider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
@@ -29,9 +35,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("deeptutor.sendSelection", async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) {
-        void vscode.window.showInformationMessage(
-          "Open a file and select some text first.",
-        );
+        void vscode.window.showInformationMessage("Open a file and select some text first.");
         return;
       }
       const selection = editor.selection;
@@ -50,13 +54,11 @@ export function activate(context: vscode.ExtensionContext): void {
       await vscode.commands.executeCommand(`${VIEW_ID}.focus`);
     }),
     vscode.commands.registerCommand("deeptutor.stopTurn", async () => {
-      provider.post({ type: "stopTurn" });
+      await chat.handle({ type: "cancel" });
     }),
     vscode.commands.registerCommand("deeptutor.backendStart", async () => {
-      const port = await backend.ensureRunning();
-      if (port !== undefined) {
-        provider.post({ type: "backendState", state: backend.state });
-      }
+      await backend.ensureRunning();
+      provider.post({ type: "backendState", state: backend.state });
     }),
     vscode.commands.registerCommand("deeptutor.backendStatus", async () => {
       await backend.showStatus();

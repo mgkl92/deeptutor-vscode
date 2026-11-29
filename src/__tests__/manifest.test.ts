@@ -71,3 +71,44 @@ describe("extension manifest", () => {
     expect(extensionSource).toContain(`const VIEW_ID = "${VIEW_ID}"`);
   });
 });
+
+describe("keybindings", () => {
+  interface Binding {
+    command: string;
+    key?: string;
+    mac?: string;
+    when?: string;
+  }
+  const bindings = (manifest as unknown as { contributes: { keybindings?: Binding[] } }).contributes
+    .keybindings ?? [];
+
+  it("binds only commands the extension contributes and registers", () => {
+    const commands = manifest.contributes.commands.map((entry) => entry.command);
+    for (const binding of bindings) {
+      expect(commands).toContain(binding.command);
+      expect(extensionSource).toContain(`registerCommand("${binding.command}"`);
+    }
+  });
+
+  it("covers the four panel actions", () => {
+    const bound = bindings.map((binding) => binding.command);
+    expect(bound).toEqual(
+      expect.arrayContaining([
+        "deeptutor.openPanel",
+        "deeptutor.sendSelection",
+        "deeptutor.stopTurn",
+        "deeptutor.newChat",
+      ]),
+    );
+  });
+
+  it("does not bind the same key twice", () => {
+    const keys = bindings.map((binding) => binding.key).filter(Boolean) as string[];
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("scopes sendSelection to a real selection", () => {
+    const binding = bindings.find((entry) => entry.command === "deeptutor.sendSelection");
+    expect(binding?.when).toContain("editorHasSelection");
+  });
+});

@@ -93,7 +93,30 @@
           "markdownDescription": "DeepTutor runtime home (`DEEPTUTOR_HOME`). Empty means auto-detect the desktop workspace, then `~/.deeptutor`."
         }
       }
-    }
+    },
+    "keybindings": [
+      {
+        "command": "deeptutor.openPanel",
+        "key": "ctrl+alt+d",
+        "mac": "cmd+alt+d"
+      },
+      {
+        "command": "deeptutor.sendSelection",
+        "key": "ctrl+alt+s",
+        "mac": "cmd+alt+s",
+        "when": "editorHasSelection"
+      },
+      {
+        "command": "deeptutor.stopTurn",
+        "key": "ctrl+alt+x",
+        "mac": "cmd+alt+x"
+      },
+      {
+        "command": "deeptutor.newChat",
+        "key": "ctrl+alt+n",
+        "mac": "cmd+alt+n"
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run build",

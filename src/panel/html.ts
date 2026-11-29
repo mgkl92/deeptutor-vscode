@@ -29,44 +29,121 @@ export function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): s
     <title>DeepTutor</title>
     <style>
       :root { color-scheme: light dark; }
+      * { box-sizing: border-box; }
       body {
         margin: 0;
-        padding: 10px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        height: 100vh;
         font-family: var(--vscode-font-family);
         font-size: var(--vscode-font-size);
         color: var(--vscode-foreground);
         background: var(--vscode-sideBar-background);
       }
-      h1 { font-size: 1em; font-weight: 600; margin: 0 0 8px; }
-      .row { display: flex; gap: 6px; margin-bottom: 8px; }
-      button {
+      h1 { font-size: 0.95em; margin: 0; }
+      .row { display: flex; gap: 6px; align-items: center; }
+      .muted { opacity: 0.75; }
+      .toolbar select { flex: 1; min-width: 0; }
+      select, input, textarea, button {
         font-family: inherit;
         font-size: inherit;
+        color: var(--vscode-input-foreground);
+        background: var(--vscode-input-background);
+        border: 1px solid var(--vscode-input-border, transparent);
+        padding: 3px 6px;
+      }
+      button {
         color: var(--vscode-button-foreground);
         background: var(--vscode-button-background);
         border: none;
-        padding: 4px 8px;
         cursor: pointer;
       }
-      button:hover { background: var(--vscode-button-hoverBackground); }
-      #status, #log {
-        font-family: var(--vscode-editor-font-family);
-        font-size: 0.9em;
-        white-space: pre-wrap;
-        border-left: 2px solid var(--vscode-panel-border, #8884);
-        padding-left: 8px;
-        margin: 8px 0;
+      button:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+      button:disabled { opacity: 0.5; cursor: default; }
+      button.secondary {
+        color: var(--vscode-button-secondaryForeground);
+        background: var(--vscode-button-secondaryBackground);
       }
-      .muted { opacity: 0.7; }
+      #status {
+        font-size: 0.85em;
+        color: var(--vscode-descriptionForeground);
+      }
+      #scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+      #narration pre {
+        margin: 4px 0 0;
+        max-height: 12em;
+        overflow: auto;
+        white-space: pre-wrap;
+        font-family: var(--vscode-editor-font-family);
+        font-size: 0.85em;
+        color: var(--vscode-descriptionForeground);
+      }
+      #narration summary { cursor: pointer; font-size: 0.85em; color: var(--vscode-descriptionForeground); }
+      ul.tools { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+      ul.tools li {
+        border-left: 2px solid var(--vscode-panel-border, #8884);
+        padding: 2px 0 2px 6px;
+        font-size: 0.85em;
+      }
+      ul.tools li.error { border-left-color: var(--vscode-errorForeground); }
+      ul.tools li.running { border-left-color: var(--vscode-progressBar-background); }
+      ul.tools .name { font-weight: 600; margin-left: 4px; }
+      ul.tools .args, ul.tools .result {
+        font-family: var(--vscode-editor-font-family);
+        white-space: pre-wrap;
+        opacity: 0.8;
+      }
+      .answer { white-space: pre-wrap; line-height: 1.45; }
+      .usage { font-size: 0.8em; }
+      ol.citations { margin: 0; padding-left: 1.2em; font-size: 0.85em; }
+      button.citation {
+        background: none;
+        color: var(--vscode-textLink-foreground);
+        padding: 0;
+        text-align: left;
+      }
+      button.citation:hover { text-decoration: underline; background: none; }
+      .question { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+      .question label { font-weight: 600; font-size: 0.9em; }
+      .question p { margin: 0; font-size: 0.85em; }
+      #error {
+        border-left: 2px solid var(--vscode-errorForeground);
+        padding-left: 8px;
+        font-size: 0.9em;
+      }
+      #error .hint { color: var(--vscode-errorForeground); font-weight: 600; margin: 0 0 4px; }
+      #error ul.remedies { margin: 4px 0; padding-left: 1.1em; }
+      #error code { font-family: var(--vscode-editor-font-family); }
+      #composer { display: flex; flex-direction: column; gap: 6px; }
+      #input { width: 100%; resize: vertical; min-height: 3.5em; }
+      [hidden] { display: none !important; }
     </style>
   </head>
   <body>
-    <h1>DeepTutor</h1>
-    <div class="row">
-      <button id="ping">Ping extension host</button>
+    <div class="row toolbar">
+      <h1>DeepTutor</h1>
+      <select id="capability" title="Capability for the next message"></select>
+      <button id="newChat" class="secondary" title="Start a new conversation">New</button>
     </div>
-    <div id="status" class="muted">waiting for webview…</div>
-    <div id="log" class="muted"></div>
+    <div id="status" class="muted">waiting for extension host…</div>
+    <div id="scroll">
+      <section id="narration" hidden></section>
+      <section id="tools" hidden></section>
+      <section id="questions" hidden></section>
+      <section id="answer" hidden></section>
+      <section id="citations" hidden></section>
+      <section id="error" hidden></section>
+    </div>
+    <div id="composer">
+      <textarea id="input" placeholder="Ask DeepTutor… (Enter to send, Shift+Enter for a new line)"></textarea>
+      <div class="row">
+        <button id="send">Send</button>
+        <button id="stop" class="secondary" hidden>Stop</button>
+        <button id="copyAnswer" class="secondary" hidden>Copy answer</button>
+      </div>
+    </div>
     <script nonce="${nonce}" src="${scriptUri}"></script>
   </body>
 </html>`;

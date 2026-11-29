@@ -4,6 +4,9 @@ import { locateDeepTutor } from "../backend/locate";
 import { probeBackend } from "../backend/probe";
 import { resolvePort } from "../backend/port";
 import { BackendSupervisor, createSupervisorDeps } from "../backend/supervisor";
+import { TurnTransport } from "../transport/transport";
+import { beginTurn, initialState, reduce, type ChatState } from "../ui/reducer";
+import type { ServerEvent, StreamEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
 
 /**
  * Real-backend lifecycle test (tasks 3.3, 3.4, 3.6).
@@ -59,6 +62,50 @@ describe.skipIf(!canRun)("backend lifecycle against a real DeepTutor", () => {
     await owner.stop();
     const after = await probeBackend(PORT);
     expect(after.status).toBe("closed");
+  }, 240_000);
+
+  it("answers a real turn end to end through the panel's reducer", async () => {
+    expect(located.ok).toBe(true);
+    if (!located.ok) return;
+
+    const deps = createSupervisorDeps(() => {});
+    const owner = new BackendSupervisor(() => ({ ...config, port: PORT }), deps);
+    const started = await owner.ensureRunning({ timeoutMs: 180_000, pollMs: 1_000 });
+    expect(started.ok).toBe(true);
+
+    let state: ChatState = beginTurn(initialState, { capability: "chat" });
+    const done = new Promise<ChatState>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("turn did not finish in 120s")), 120_000);
+      const transport = new TurnTransport({
+        url: `ws://127.0.0.1:${PORT}/ws`,
+        onEvent: (event: ServerEvent) => {
+          state = reduce(state, event);
+          if (event.type === "done") {
+            clearTimeout(timer);
+            transport.stop();
+            resolve(state);
+          }
+        },
+        onIncompatible: (detail) => reject(new Error(`protocol mismatch: ${JSON.stringify(detail)}`)),
+      });
+      transport.connect();
+      // The socket opens asynchronously; retry until the command was accepted.
+      const start = () => {
+        transport.startTurn({ capability: "chat", content: "Reply with exactly: e2e-ok" });
+      };
+      setTimeout(start, 250);
+    });
+
+    const final = await done;
+    expect(final.status).toBe("completed");
+    expect(final.answer.toLowerCase()).toContain("e2e-ok");
+    expect((final.seq ?? 0) as number).toBeGreaterThan(0);
+
+    // Leave the user's DeepTutor data as we found it.
+    if (final.sessionId) {
+      await fetch(`http://127.0.0.1:${PORT}/api/sessions/${final.sessionId}`, { method: "DELETE" }).catch(() => {});
+    }
+    await owner.stop();
   }, 240_000);
 
   it("reports a port conflict without touching the program that owns the port", async () => {
