@@ -4,7 +4,7 @@
   "description": "Unofficial VS Code client for DeepTutor — chat, research and knowledge-base Q&A from your editor.",
   "version": "0.0.1",
   "private": true,
-  "publisher": "mgkI92",
+  "publisher": "mgkl92",
   "license": "Apache-2.0",
   "engines": {
     "vscode": "^1.90.0",
