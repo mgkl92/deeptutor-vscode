@@ -91,11 +91,14 @@
     "test": "vitest run",
     "drift": "node scripts/check-contract-drift.mjs",
     "drift:write": "node scripts/check-contract-drift.mjs --write",
-    "ci": "npm run typecheck && npm run drift && npm run test && npm run build"
+    "ci": "npm run typecheck && npm run drift && npm run test && npm run build && npm run test:integration",
+    "test:integration": "vscode-test"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
     "@types/vscode": "^1.90.0",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.1.0",
     "esbuild": "^0.23.0",
     "typescript": "^5.5.0",
     "vitest": "^2.0.0"

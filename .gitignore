@@ -10,3 +10,4 @@ spike/out/
 .DS_Store
 Thumbs.db
 *.log
+.vscode-test/
