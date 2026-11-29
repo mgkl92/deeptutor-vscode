@@ -171,6 +171,25 @@ describe("panel state machine", () => {
     expect(state.error?.remedies?.[0]).toContain("deeptutor[server]");
   });
 
+  it("keeps loaded history when the next turn starts", () => {
+    // Spec: chat-surface 历史轮次与实时轮次可区分 — a new turn is shown next to
+    // the loaded history, so the loader must not be wiped by beginTurn.
+    const history = [
+      {
+        id: "saved-0",
+        question: "Earlier question",
+        questionAttachments: [],
+        answer: "Earlier answer",
+        tools: [],
+      },
+    ];
+    const loaded = { ...initialState, history };
+    const next = beginTurn(loaded, { capability: "chat" });
+    expect(next.history).toHaveLength(1);
+    expect(next.history[0].answer).toBe("Earlier answer");
+    expect(next.answer).toBe("");
+  });
+
   it("clears the conversation without losing the sequence cursor", () => {
     const state = fold(load("turn-happy.ndjson"));
     const cleared = clearConversation(state);

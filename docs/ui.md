@@ -26,7 +26,7 @@ The sidebar panel, what each region means, and the keys that drive it. Spec:
 | Status line | transport + backend state | six states below |
 | Working notes | `thinking`, plus `content` the round marked as narration | collapsed by default; capped at 200 000 chars |
 | Tool timeline | `tool_call` / `tool_result` | one row per call; ✓ ok, ✗ error, ⟳ running |
-| Answer | `content` the round marked `finish`, or `result.metadata.response` | plain text, `Copy answer` writes it to the clipboard |
+| Answer | `content` the round marked `finish`, or `result.metadata.response` | Markdown (see below); `Copy answer` writes the original Markdown to the clipboard |
 | Usage | `progress` / `done` `usage_summary`, `cost_summary` | tokens and dollars when the backend reports them |
 | Citations | `sources` | local paths open in the editor at the line; URLs open in the browser |
 | Questions | `wait_for_input` | one select + free-text field per question; answers are sent as one reply |
@@ -76,9 +76,50 @@ In the composer: <kbd>Enter</kbd> sends, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds 
 ## Capability selection
 
 The dropdown is filled from `GET /api/capabilities/registered` (`available: false`
-entries are hidden, `chat` sorts first). The choice travels on the next
-`start_turn` only — it never mutates the session's stored default, which is why
-switching capabilities and sending leaves the previous default intact.
+entries are hidden, `chat` sorts first). The list is re-published whenever the
+backend turns ready — the panel usually opens first — and the built-in `chat`
+entry is shown if the backend is up but the endpoint cannot be read, so the
+dropdown is never silently empty. The choice travels on the next `start_turn`
+only — it never mutates the session's stored default, which is why switching
+capabilities and sending leaves the previous default intact.
+
+## Answer rendering
+
+Answers are rendered as Markdown by a renderer that lives in the webview bundle
+(`src/webview/markdown.ts`). It is deliberately small and safe:
+
+| Markdown | Rendered as |
+|:--|:--|
+| `#` … `######` | headings, sizes capped at 1.25× |
+| `-`, `*`, `1.` (indented = nested) | lists |
+| `| a | b |` + delimiter row | table with left/center/right alignment |
+| `>` | blockquote |
+| `---` | horizontal rule |
+| `` `code` `` | inline code |
+| fenced ```` ```lang ```` | code block with a language label and **Copy** |
+| `**bold**`, `_italic_`, `~~gone~~` | emphasis |
+| `[label](target)`, `<https://…>`, bare URLs | clickable link |
+| `$…$`, `$$…$$` | math-styled monospace text |
+
+Links never carry an `href`: clicking one (or pressing <kbd>Enter</kbd> on it)
+posts the target to the extension host, which opens `http:`/`https:`/`mailto:`
+in the browser and anything else as a workspace path. A path may name a line as
+`notes.md#L12` or `notes.md:12`. Other schemes (`javascript:`, `data:`, …) stay
+plain text.
+
+Unsupported syntax and unterminated fences degrade to escaped text, so nothing
+is dropped while an answer is still streaming. Raw HTML in an answer is shown as
+text and never becomes an element: the panel's CSP is unchanged
+(`default-src 'none'`, one nonce-tagged script, no remote resources).
+
+## History versus the current turn
+
+Turns loaded from a saved conversation sit under **Earlier in this
+conversation**, are tagged `Earlier`, and use the quiet panel-border style. The
+turn in front of the user is tagged `Current` and gets the focus border and the
+editor-widget background. Both use the same Markdown renderer, so an answer does
+not change shape when a conversation is reopened. Sending a message in an open
+conversation keeps the loaded history above the new turn; **New** clears it.
 
 ## What is not here yet
 

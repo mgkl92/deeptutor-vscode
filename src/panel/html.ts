@@ -95,7 +95,103 @@ export function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): s
         white-space: pre-wrap;
         opacity: 0.8;
       }
-      .answer { white-space: pre-wrap; line-height: 1.45; }
+      .answer { line-height: 1.45; }
+      .answer.markdown > :first-child { margin-top: 0; }
+      .answer.markdown > :last-child { margin-bottom: 0; }
+      .answer.markdown p { margin: 0 0 0.6em; }
+      .answer.markdown h1, .answer.markdown h2, .answer.markdown h3,
+      .answer.markdown h4, .answer.markdown h5, .answer.markdown h6 {
+        margin: 0.9em 0 0.4em;
+        line-height: 1.25;
+        font-weight: 600;
+      }
+      .answer.markdown h1 { font-size: 1.25em; }
+      .answer.markdown h2 { font-size: 1.15em; }
+      .answer.markdown h3 { font-size: 1.05em; }
+      .answer.markdown h4, .answer.markdown h5, .answer.markdown h6 { font-size: 1em; }
+      .answer.markdown ul, .answer.markdown ol { margin: 0.3em 0 0.6em; padding-left: 1.4em; }
+      .answer.markdown li { margin: 0.15em 0; }
+      .answer.markdown blockquote {
+        margin: 0.5em 0;
+        padding: 0 0.7em;
+        border-left: 2px solid var(--vscode-panel-border, #8884);
+        color: var(--vscode-descriptionForeground);
+      }
+      .answer.markdown code {
+        font-family: var(--vscode-editor-font-family);
+        font-size: 0.92em;
+        background: var(--vscode-textCodeBlock-background, #8881);
+        padding: 0 3px;
+        border-radius: 3px;
+      }
+      .answer.markdown .codeBlock {
+        margin: 0.5em 0 0.7em;
+        border: 1px solid var(--vscode-panel-border, #8884);
+        border-radius: 4px;
+        overflow: hidden;
+        background: var(--vscode-textCodeBlock-background, #8881);
+      }
+      .answer.markdown .codeHeader {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 2px 6px;
+        font-size: 0.8em;
+        color: var(--vscode-descriptionForeground);
+        border-bottom: 1px solid var(--vscode-panel-border, #8884);
+      }
+      .answer.markdown .codeHeader button.copyCode {
+        padding: 0 6px;
+        font-size: 0.95em;
+      }
+      .answer.markdown .codeBlock pre {
+        margin: 0;
+        padding: 6px 8px;
+        overflow-x: auto;
+        font-family: var(--vscode-editor-font-family);
+        font-size: 0.9em;
+      }
+      .answer.markdown .codeBlock pre code {
+        background: none;
+        padding: 0;
+        font-size: 1em;
+      }
+      .answer.markdown .tableWrap { overflow-x: auto; margin: 0.5em 0 0.7em; }
+      .answer.markdown table { border-collapse: collapse; font-size: 0.95em; }
+      .answer.markdown th, .answer.markdown td {
+        border: 1px solid var(--vscode-panel-border, #8884);
+        padding: 2px 8px;
+        text-align: left;
+      }
+      .answer.markdown th { background: var(--vscode-editorWidget-background, #8881); font-weight: 600; }
+      .answer.markdown .align-center { text-align: center; }
+      .answer.markdown .align-right { text-align: right; }
+      .answer.markdown hr {
+        border: none;
+        border-top: 1px solid var(--vscode-panel-border, #8884);
+        margin: 0.9em 0;
+      }
+      .answer.markdown .math {
+        font-family: var(--vscode-editor-font-family);
+        white-space: pre-wrap;
+      }
+      .answer.markdown .math.block {
+        display: block;
+        margin: 0.5em 0;
+        padding: 4px 8px;
+        overflow-x: auto;
+        background: var(--vscode-textCodeBlock-background, #8881);
+        border-radius: 4px;
+        text-align: center;
+      }
+      .answer.markdown a.md-link {
+        color: var(--vscode-textLink-foreground);
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .answer.markdown a.md-link:hover { text-decoration: underline; }
+      .answer.markdown a.md-link:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
       .usage { font-size: 0.8em; }
       ol.citations { margin: 0; padding-left: 1.2em; font-size: 0.85em; }
       button.citation {
@@ -169,7 +265,35 @@ export function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): s
       }
       button.sessionDelete[data-confirm="1"] { color: var(--vscode-errorForeground); font-weight: 700; }
       .turn { border-left: 2px solid var(--vscode-panel-border, #8884); padding-left: 6px; }
-      .answer.past { opacity: 0.9; }
+      .historyHeader {
+        font-size: 0.8em;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin: 4px 0 2px;
+      }
+      /* Loaded history: secondary, quiet (spec: chat-surface 历史/实时区分). */
+      .turn.history {
+        border-left-color: var(--vscode-panel-border, #8884);
+        color: var(--vscode-descriptionForeground);
+        opacity: 0.92;
+      }
+      /* The turn in front of the user: accented, labelled. */
+      .turn.live {
+        border-left-color: var(--vscode-focusBorder);
+        padding: 4px 6px;
+        border-radius: 0 4px 4px 0;
+        background: var(--vscode-editorWidget-background, transparent);
+      }
+      .turnTag {
+        display: inline-block;
+        font-size: 0.72em;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--vscode-descriptionForeground);
+        margin-bottom: 3px;
+      }
+      .turn.live .turnTag { color: var(--vscode-focusBorder); font-weight: 600; }
+      .questionText { margin: 0 0 4px; white-space: pre-wrap; }
       #composer { display: flex; flex-direction: column; gap: 6px; }
       #input { width: 100%; resize: vertical; min-height: 3.5em; }
       [hidden] { display: none !important; }

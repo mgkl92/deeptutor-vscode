@@ -11,17 +11,15 @@ import {
 import type { AttachmentChip, CapabilityItem, HostToWebview, SessionListItem, WebviewToHost } from "../shared/messages";
 import type { ServerEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
 import {
-  renderAnswer,
   renderCitations,
   renderError,
   renderHistory,
+  renderLiveTurn,
   renderNarration,
   renderPending,
   renderSessions,
   renderQuestions,
-  renderSent,
   renderTools,
-  renderUsage,
   statusText,
 } from "./render";
 
@@ -94,7 +92,7 @@ function paint(): void {
 
   const answer = el("answer");
   if (answer) {
-    const html = renderSent(state) + renderAnswer(state) + renderUsage(state);
+    const html = renderLiveTurn(state);
     answer.innerHTML = html;
     answer.hidden = html === "";
   }
@@ -215,13 +213,11 @@ function sendMessage(): void {
   selectedCapability = capability;
   const attachments = pending;
   pending = [];
-  state = beginTurn(clearConversationIfDone(state), { capability, attachments });
+  // Keep the loaded history: a new turn in an open conversation is shown next
+  // to it, not instead of it (spec: chat-surface 历史/实时区分).
+  state = beginTurn(state, { capability, attachments });
   paint();
   post({ type: "send", content, capability });
-}
-
-function clearConversationIfDone(current: ChatState): ChatState {
-  return current.status === "running" ? current : clearConversation(current);
 }
 
 function wire(): void {
@@ -261,6 +257,30 @@ function wire(): void {
     const citation = state.citations[index];
     if (!citation) return;
     post({ type: "openSource", target: { path: citation.path, url: citation.url, line: citation.line, title: citation.title } });
+  });
+
+  // Markdown answers: links are handled here (no href, so the webview never
+  // navigates), and code blocks are copied through the host's clipboard.
+  const scroll = el("scroll");
+  scroll?.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const link = target.closest<HTMLAnchorElement>("a.md-link");
+    if (link) {
+      event.preventDefault();
+      openMarkdownLink(link);
+      return;
+    }
+    const copy = target.closest<HTMLButtonElement>("button.copyCode");
+    if (!copy) return;
+    const code = copy.closest(".codeBlock")?.querySelector("code")?.textContent ?? "";
+    if (code) post({ type: "copy", text: code });
+  });
+  scroll?.addEventListener("keydown", (event) => {
+    if ((event as KeyboardEvent).key !== "Enter") return;
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a.md-link");
+    if (!link) return;
+    event.preventDefault();
+    openMarkdownLink(link);
   });
 }
 
@@ -324,6 +344,19 @@ function appendSelection(message: { text: string; fileName: string; startLine: n
   const header = `From ${message.fileName}:${message.startLine}-${message.endLine}:\n`;
   input.value = `${header}${message.text}\n\n${input.value}`;
   input.focus();
+}
+
+/** A Markdown link is a target, not a navigation: the host decides what to open. */
+function openMarkdownLink(link: HTMLAnchorElement): void {
+  const url = link.dataset.url;
+  if (url) {
+    post({ type: "openSource", target: { url } });
+    return;
+  }
+  const path = link.dataset.path;
+  if (!path) return;
+  const line = Number(link.dataset.line ?? "1");
+  post({ type: "openSource", target: { path, line: Number.isFinite(line) && line > 0 ? line : 1 } });
 }
 
 function startRename(id: string): void {

@@ -3,8 +3,8 @@
 What was actually verified, by what, and what still needs human eyes. Run the whole sweep with:
 
 ```bash
-npm run ci                # drift + typecheck + build + 146 unit tests + extension host + openspec
-npm run test:backend      # 5 tests against a real DeepTutor backend (~40 s)
+npm run ci                # drift + typecheck + build + 189 unit tests + extension host
+npm run test:backend      # 6 tests against a real DeepTutor backend (~50 s)
 openspec validate --all --strict
 ```
 
@@ -45,6 +45,9 @@ Last full sweep: **2026-11-29**, all green.
 | Six states | `walks idle -> running -> waiting_input -> running -> completed`, cancelled-as-finished |
 | Error classes | `classifyError` + "does not call a missing model a connection problem" |
 | Commands and keys | manifest test: contributed + registered + no duplicate key + `editorHasSelection` |
+| Capability list from the backend | `capabilities.test.ts` (10) — parse/filter/sort, cache per port, fallback, and "publishes when the backend turns ready"; real endpoint in `test:backend` |
+| Answers as safe Markdown | `markdown.test.ts` (23) — blocks, code copy button, links, math, escaped HTML/script, real-answer fixture |
+| History vs current turn | `render.test.ts` (9) — `.turn.history` + "Earlier in this conversation", `.turn.live` + "Current" |
 
 ### editor-context
 
@@ -119,12 +122,16 @@ npx @vscode/vsce publish --pre-release
 | 5 | `deeptutor.backendStatus` hung on a notification nobody dismissed | fire-and-forget |
 | 6 | `repo/../../etc/passwd` passed the workspace check | lexical `..` collapse before the prefix test |
 | 7 | vendored files hashed with CRLF | line endings normalised, hashing is LF-only |
+| 8 | the capability dropdown stayed empty when the panel opened before the backend was ready | `CapabilityList` re-publishes on the backend-ready state change; regression test feeds the port late |
 
 ## Needs a human (cannot be asserted headlessly)
 
 - **Look of the panel**: capability dropdown, chips, tool timeline colours, question form.
   Press <kbd>F5</kbd> (or use the installed VSIX) and send one message.
-- **Click-through**: a citation opening the right file at the right line, and a URL opening in
-  the browser. The decisions behind both are tested; the click is not.
+- **Markdown look**: headings, tables, code blocks and math in a real answer, in both the light
+  and the dark theme; the history-vs-current styling is only asserted as class names.
+- **Click-through**: a citation opening the right file at the right line, a URL opening in the
+  browser, a Markdown link in an answer, and **Copy** on a code block. The decisions behind all
+  of them are tested; the clicks are not.
 - **Native dialogs**: the "Save as" input box and the four-way conflict menu.
 - **Two windows**: open two VS Code windows and confirm they keep different conversations.

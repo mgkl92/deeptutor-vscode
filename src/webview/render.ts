@@ -1,19 +1,14 @@
 import type { ChatState } from "../ui/reducer";
 import type { AttachmentChip, SessionListItem } from "../shared/messages";
+import { escapeHtml, renderMarkdown } from "./markdown";
 
 /**
  * Pure renderers for the panel. Strings in, HTML strings out; no DOM access, so
- * the shapes stay inspectable and every value is escaped here.
+ * the shapes stay inspectable and every value is escaped here (answers go
+ * through the safe Markdown renderer, everything else through escapeHtml).
  */
 
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+export { escapeHtml };
 
 export function statusText(state: ChatState, backend: string | undefined): string {
   const turn = turnLabel(state);
@@ -55,9 +50,17 @@ export function renderTools(state: ChatState): string {
   return `<ul class="tools">${rows}</ul>`;
 }
 
-export function renderAnswer(state: ChatState): string {
-  if (!state.answer.trim()) return "";
-  return `<div class="answer">${escapeHtml(state.answer)}</div>`;
+/**
+ * The current turn (spec: chat-surface 历史轮次与实时轮次可区分). The wrapper
+ * class is what the stylesheet uses to separate it from loaded history.
+ */
+export function renderLiveTurn(state: ChatState): string {
+  const answer = state.answer.trim();
+  const sent = renderSent(state);
+  const usage = renderUsage(state);
+  if (!answer && !sent && !usage) return "";
+  const body = answer ? `<div class="answer markdown">${renderMarkdown(answer)}</div>` : "";
+  return `<article class="turn live"><span class="turnTag">Current</span>${sent}${body}${usage}</article>`;
 }
 
 export function renderCitations(state: ChatState): string {
@@ -135,10 +138,10 @@ export function renderSent(state: ChatState): string {
   return `<div class="chips sent">${chips}</div>`;
 }
 
-/** Past turns of the opened conversation, oldest first. */
+/** Past turns of the opened conversation, oldest first (spec: chat-surface 历史/实时区分). */
 export function renderHistory(state: ChatState): string {
   if (state.history.length === 0) return "";
-  return state.history
+  const turns = state.history
     .map((turn) => {
       const chips = turn.questionAttachments.length
         ? `<div class="chips sent">${turn.questionAttachments
@@ -150,15 +153,18 @@ export function renderHistory(state: ChatState): string {
             .map((tool) => `<li class="tool ${tool.status}"><span class="marker">${tool.status === "error" ? "✗" : "✓"}</span><span class="name">${escapeHtml(tool.name)}</span></li>`)
             .join("")}</ul>`
         : "";
-      return `<div class="turn">
+      const answer = turn.answer ? `<div class="answer markdown">${renderMarkdown(turn.answer)}</div>` : "";
+      return `<article class="turn history" data-turn="${escapeHtml(turn.id)}">
+        <span class="turnTag">Earlier</span>
         <div class="question"><strong>You</strong></div>
-        <div class="answer past">${escapeHtml(turn.question)}</div>
+        <div class="questionText">${escapeHtml(turn.question)}</div>
         ${chips}
         ${tools}
-        ${turn.answer ? `<div class="answer past">${escapeHtml(turn.answer)}</div>` : ""}
-      </div>`;
+        ${answer}
+      </article>`;
     })
     .join("");
+  return `<div class="historyHeader muted">Earlier in this conversation</div>${turns}`;
 }
 
 /** Saved conversations, newest first, with the current one highlighted. */

@@ -6,9 +6,10 @@ First pre-release: the sidebar is a working DeepTutor client.
 
 ### Added
 
-- **Chat surface** in the sidebar: streamed answers, collapsible working notes, a tool-call
-  timeline, citations, a question form for `wait_for_input`, copy-to-clipboard and a
-  category-aware error banner.
+- **Chat surface** in the sidebar: streamed answers rendered as safe Markdown (code blocks
+  with copy, tables, math, clickable links), collapsible working notes, a tool-call timeline,
+  citations, a question form for `wait_for_input`, copy-to-clipboard and a category-aware error
+  banner. Loaded history and the current turn are visually distinct.
 - **Backend lifecycle**: finds DeepTutor via setting, `PATH` or the Open DeepTutor desktop
   runtime (`active.json` → bundled Python), starts `deeptutor serve`, waits for
   `/health/ready`, reuses an already-running backend, and only ever stops a process it started.
@@ -25,6 +26,11 @@ First pre-release: the sidebar is a working DeepTutor client.
 - **Artifacts**: save an answer or export a conversation as Markdown, with an
   append/overwrite/rename/cancel choice on conflict and never losing content on a failed write.
 - **Diagnostics**: status bar state, `DeepTutor` output channel, `deeptutor.backendStatus`.
+
+### Fixed
+
+- The capability dropdown stayed empty when the panel opened before the backend was ready; the
+  registered list is now re-published when the backend reports ready.
 
 ### Known limitations
 
