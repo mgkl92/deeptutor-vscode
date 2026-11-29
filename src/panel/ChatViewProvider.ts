@@ -14,7 +14,10 @@ type InboundMessage =
 export class ChatViewProvider implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
 
-  constructor(private readonly extensionUri: vscode.Uri) {}
+  constructor(
+    private readonly extensionUri: vscode.Uri,
+    private readonly onReady?: () => void,
+  ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
@@ -30,6 +33,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       switch (message.type) {
         case "ready":
           this.post({ type: "status", state: "scaffold", detail: "extension host reachable" });
+          this.onReady?.();
           break;
         case "ping":
           this.post({ type: "pong", payload: message.payload ?? "" });

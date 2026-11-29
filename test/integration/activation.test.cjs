@@ -50,3 +50,19 @@ suite("extension host runtime", () => {
     assert.equal(typeof WebSocket, "function");
   });
 });
+
+suite("backend commands", () => {
+  // Exercises the vscode-facing glue without touching machine state: the status
+  // command only reads and reports. Starting a real backend is covered by
+  // `npm run test:backend`, which is deterministic about the port it uses.
+  test("status command reports without throwing", async () => {
+    await vscode.commands.executeCommand("deeptutor.backendStatus");
+  });
+
+  test("backend settings are readable with documented defaults", () => {
+    const config = vscode.workspace.getConfiguration("deeptutor.backend");
+    assert.equal(config.get("executable"), "");
+    assert.equal(config.get("port"), 0);
+    assert.equal(config.get("autoStart"), true);
+  });
+});

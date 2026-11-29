@@ -1,13 +1,21 @@
 import * as vscode from "vscode";
 
+import { BackendController } from "./backend/vscode-glue";
 import { ChatViewProvider } from "./panel/ChatViewProvider";
 
 const VIEW_ID = "deeptutor.chat";
 
 export function activate(context: vscode.ExtensionContext): void {
-  const provider = new ChatViewProvider(context.extensionUri);
+  let backend: BackendController | undefined;
+  const provider = new ChatViewProvider(context.extensionUri, () => {
+    // The panel just (re)connected: bring it up to date instead of making it wait
+    // for the next transition.
+    if (backend) provider.post({ type: "backendState", state: backend.state });
+  });
+  backend = new BackendController((state) => provider.post({ type: "backendState", state }));
 
   context.subscriptions.push(
+    backend,
     vscode.window.registerWebviewViewProvider(VIEW_ID, provider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
@@ -44,9 +52,23 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("deeptutor.stopTurn", async () => {
       provider.post({ type: "stopTurn" });
     }),
+    vscode.commands.registerCommand("deeptutor.backendStart", async () => {
+      const port = await backend.ensureRunning();
+      if (port !== undefined) {
+        provider.post({ type: "backendState", state: backend.state });
+      }
+    }),
+    vscode.commands.registerCommand("deeptutor.backendStatus", async () => {
+      await backend.showStatus();
+    }),
+    vscode.commands.registerCommand("deeptutor.backendStop", async () => {
+      await backend.dispose();
+      void vscode.window.showInformationMessage("DeepTutor backend stopped.");
+    }),
   );
 }
 
 export function deactivate(): void {
-  // Group 3 owns backend process cleanup; nothing to release yet.
+  // BackendController.dispose() (registered as a subscription) stops a backend
+  // this window started, and leaves a reused one running.
 }

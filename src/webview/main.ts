@@ -5,8 +5,16 @@
  * prove the message round-trip through the extension host.
  */
 
+type BackendState =
+  | { kind: "idle" }
+  | { kind: "locating" }
+  | { kind: "starting"; port: number }
+  | { kind: "ready"; port: number; reused: boolean }
+  | { kind: "failed"; port?: number; detail: string; remedies: string[] };
+
 type HostMessage =
   | { type: "status"; state: string; detail: string }
+  | { type: "backendState"; state: BackendState }
   | { type: "pong"; payload: string }
   | { type: "newChat" }
   | { type: "attachSelection"; text: string; fileName: string; startLine: number; endLine: number }
@@ -41,6 +49,9 @@ window.addEventListener("message", (event: MessageEvent<HostMessage>) => {
     case "status":
       setStatus(`${message.state}: ${message.detail}`);
       break;
+    case "backendState":
+      setStatus(describeBackend(message.state));
+      break;
     case "pong":
       appendLog(`host echoed: ${message.payload}`);
       break;
@@ -63,6 +74,23 @@ pingButton?.addEventListener("click", () => {
   appendLog(`-> ${payload}`);
   vscode.postMessage({ type: "ping", payload });
 });
+
+function describeBackend(state: BackendState): string {
+  switch (state.kind) {
+    case "idle":
+      return "backend: not started";
+    case "locating":
+      return "backend: looking for a DeepTutor install…";
+    case "starting":
+      return `backend: starting on port ${state.port}…`;
+    case "ready":
+      return state.reused
+        ? `backend: reusing the instance on port ${state.port}`
+        : `backend: ready on port ${state.port}`;
+    case "failed":
+      return `backend: failed — ${state.detail}`;
+  }
+}
 
 setStatus("waiting for extension host…");
 vscode.postMessage({ type: "ready" });

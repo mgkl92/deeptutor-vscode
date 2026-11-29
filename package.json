@@ -34,6 +34,18 @@
         "command": "deeptutor.stopTurn",
         "title": "DeepTutor: Stop Current Turn",
         "enablement": "false"
+      },
+      {
+        "command": "deeptutor.backendStart",
+        "title": "DeepTutor: Start Backend"
+      },
+      {
+        "command": "deeptutor.backendStatus",
+        "title": "DeepTutor: Show Backend Status"
+      },
+      {
+        "command": "deeptutor.backendStop",
+        "title": "DeepTutor: Stop Backend"
       }
     ],
     "viewsContainers": {
@@ -92,7 +104,8 @@
     "drift": "node scripts/check-contract-drift.mjs",
     "drift:write": "node scripts/check-contract-drift.mjs --write",
     "ci": "npm run typecheck && npm run drift && npm run build && npm run test && npm run test:integration",
-    "test:integration": "vscode-test"
+    "test:integration": "npm run build && vscode-test",
+    "test:backend": "node scripts/run-backend-tests.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
