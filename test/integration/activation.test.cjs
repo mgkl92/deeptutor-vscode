@@ -9,7 +9,8 @@
 const assert = require("node:assert/strict");
 const vscode = require("vscode");
 
-const EXTENSION_ID = "deeptutor-unofficial.deeptutor-vscode";
+const manifest = require("../../package.json");
+const EXTENSION_ID = `${manifest.publisher}.${manifest.name}`;
 
 suite("deeptutor extension", () => {
   test("is present and activates", async () => {
