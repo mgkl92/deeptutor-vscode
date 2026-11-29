@@ -39,3 +39,13 @@ suite("deeptutor extension", () => {
     await vscode.commands.executeCommand("deeptutor.sendSelection");
   });
 });
+
+suite("extension host runtime", () => {
+  // Design D1/UPSTREAM.md: the transport prefers the global WebSocket. If the
+  // host ever ships a Node without it, this fails here instead of at runtime
+  // inside the transport, and the fix is a `ws`-backed socketFactory.
+  test("has a global WebSocket for the transport", () => {
+    console.log(`extension host node=${process.versions.node} electron=${process.versions.electron}`);
+    assert.equal(typeof WebSocket, "function");
+  });
+});
