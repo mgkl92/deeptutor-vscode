@@ -7,6 +7,7 @@ import { BackendSupervisor, createSupervisorDeps } from "../backend/supervisor";
 import { TurnTransport } from "../transport/transport";
 import { beginTurn, initialState, reduce, type ChatState } from "../ui/reducer";
 import { fileAttachment, toWireAttachments } from "../context/attachments";
+import { CapabilityList } from "../panel/capabilities";
 import { SessionApi } from "../sessions/client";
 import { turnsFromDetail } from "../sessions/history";
 import type { ServerEvent, StreamEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
@@ -218,6 +219,33 @@ describe.skipIf(!canRun)("backend lifecycle against a real DeepTutor", () => {
     expect((await api.list()).some((session) => session.id === sessionId)).toBe(false);
 
     await owner.stop();
+  }, 240_000);
+
+  it("lists the registered capabilities the dropdown is filled from", async () => {
+    expect(located.ok).toBe(true);
+    if (!located.ok) return;
+
+    const deps = createSupervisorDeps(() => {});
+    const owner = new BackendSupervisor(() => ({ ...config, port: PORT }), deps);
+    await owner.ensureRunning({ timeoutMs: 180_000, pollMs: 1_000 });
+
+    try {
+      // What the panel does once the backend reports ready (the defect this
+      // guards: the dropdown used to stay empty when the panel opened first).
+      const published: unknown[] = [];
+      const list = new CapabilityList({
+        port: () => PORT,
+        publish: (items) => published.push(items),
+      });
+      const items = await list.refresh();
+
+      expect(published).toHaveLength(1);
+      expect(items.length).toBeGreaterThan(0);
+      expect(items[0].id).toBe("chat");
+      expect(items.every((item) => item.id.length > 0)).toBe(true);
+    } finally {
+      await owner.stop();
+    }
   }, 240_000);
 
   it("reports a port conflict without touching the program that owns the port", async () => {

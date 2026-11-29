@@ -11,8 +11,15 @@ const VIEW_ID = "deeptutor.chat";
 export function activate(context: vscode.ExtensionContext): void {
   // One indirection so the supervisors can push before/after the view resolves.
   const sink = { post: (_message: HostToWebview): void => {} };
-  const backend = new BackendController((state) => sink.post({ type: "backendState", state }));
+  let chatRef: ChatController | undefined;
+  const backend = new BackendController((state) => {
+    sink.post({ type: "backendState", state });
+    // The capability list only exists once the backend has a port; re-publish it
+    // when that happens, because the panel often connects first.
+    void chatRef?.onBackendState(state);
+  });
   const chat = new ChatController(backend, context.workspaceState);
+  chatRef = chat;
   const provider = new ChatViewProvider(context.extensionUri, (message) => {
     void chat.handle(message);
   });

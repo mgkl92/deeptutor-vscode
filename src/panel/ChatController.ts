@@ -2,8 +2,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import * as vscode from "vscode";
 
+import type { BackendState } from "../backend/types";
 import type { BackendController } from "../backend/vscode-glue";
 import type { AttachmentChip, CapabilityItem, HostToWebview, SourceTarget, WebviewToHost } from "../shared/messages";
+import { CapabilityList } from "./capabilities";
 import { toWireAttachments, type ContextAttachment } from "../context/attachments";
 import { planSourceOpen } from "../ui/sources";
 import { answerMarkdown, sessionMarkdown, suggestFileName } from "../artifacts/markdown";
@@ -24,7 +26,7 @@ import type { ServerEvent } from "../../vendor/upstream/contracts/generated/turn
 export class ChatController {
   private transport: TurnTransport | undefined;
   private port: number | undefined;
-  private capabilitiesCache: CapabilityItem[] | undefined;
+  private readonly capabilitiesList: CapabilityList;
   private pending: ContextAttachment[] = [];
   private lastSend: { content: string; capability: string } | undefined;
   private post: (message: HostToWebview) => void = () => {};
@@ -42,6 +44,10 @@ export class ChatController {
     this.sessions = new SessionApi(() =>
       this.backend.port === undefined ? undefined : `http://127.0.0.1:${this.backend.port}`,
     );
+    this.capabilitiesList = new CapabilityList({
+      port: () => this.backend.port,
+      publish: (items) => this.post({ type: "capabilities", items }),
+    });
     // Per-window, not per-user: two windows may sit in different conversations.
     this.currentSessionId = state.get<string>("deeptutor.currentSession") ?? undefined;
   }
@@ -60,6 +66,19 @@ export class ChatController {
     if (this.currentSessionId) {
       this.post({ type: "sessions", items: await this.listSessions(), currentId: this.currentSessionId });
     }
+  }
+
+  /**
+   * The backend became ready (or stopped): the capability list is only knowable
+   * once it has a port, and it must be re-published when that happens — the
+   * panel usually connects before the backend does.
+   */
+  async onBackendState(state: BackendState): Promise<void> {
+    if (state.kind !== "ready") {
+      this.capabilitiesList.invalidate();
+      return;
+    }
+    await this.capabilitiesList.refresh();
   }
 
   async handle(message: WebviewToHost): Promise<void> {
@@ -388,39 +407,7 @@ export class ChatController {
 
   /** Capability list from the backend; falls back to the built-in chat capability. */
   async capabilities(): Promise<CapabilityItem[]> {
-    if (this.capabilitiesCache) return this.capabilitiesCache;
-    const port = this.backend.port;
-    if (port === undefined) return [];
-
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/api/capabilities/registered`);
-      if (!response.ok) return [];
-      const payload = (await response.json()) as {
-        capabilities?: {
-          id?: unknown;
-          available?: unknown;
-          manifest?: { description?: unknown; description_i18n?: Record<string, unknown> };
-        }[];
-      };
-      const items = (payload.capabilities ?? [])
-        .filter((entry) => entry.id && entry.available !== false)
-        .map((entry) => ({
-          id: String(entry.id),
-          label: String(entry.id),
-          description:
-            (typeof entry.manifest?.description_i18n?.["en"] === "string"
-              ? entry.manifest.description_i18n["en"]
-              : typeof entry.manifest?.description === "string"
-                ? entry.manifest.description
-                : "") ?? "",
-        }))
-        .sort((a, b) => (a.id === "chat" ? -1 : b.id === "chat" ? 1 : a.id.localeCompare(b.id)));
-
-      this.capabilitiesCache = items;
-      return items;
-    } catch {
-      return [];
-    }
+    return this.capabilitiesList.load();
   }
 
   /** Citations: open a local file at a line, or an external URL. */
