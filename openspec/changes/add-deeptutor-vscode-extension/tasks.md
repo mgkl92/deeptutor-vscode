@@ -14,7 +14,7 @@
 - [x] 2.2 接入 `vitest` 与 TypeScript 严格模式配置；验证：`pnpm test` 跑通一个占位测试，`pnpm typecheck` 无错
 - [x] 2.3 Vendor 上游契约与传输（`turn-protocol.ts`、事件解析、`TurnRuntimeClient` 等价实现、引文附件逻辑），在 `vendor/UPSTREAM.md` 记录来源 commit 与文件哈希；验证：vendor 文件可被本地代码 import 且 `typecheck` 通过
 - [x] 2.4 实现契约漂移检查脚本（对比固定 schema 摘要与上游 `scripts/export_frontend_contracts.py` 的导出结果）；验证：篡改一个定义后脚本失败并指出定义名，还原后通过
-- [ ] 2.5 在 CI 中跑 build/typecheck/test/drift，并把 README 写成含"非官方客户端"声明与前置条件（Python 3.11–3.14、`deeptutor[full]`、`deeptutor init`）的文档；验证：CI 全绿，按 README 从零装一遍能通过 `deeptutor doctor`
+- [x] 2.5 在 CI 中跑 build/typecheck/test/drift，并把 README 写成含"非官方客户端"声明与前置条件（Python 3.11–3.14、`deeptutor[full]`、`deeptutor init`）的文档；验证：CI 全绿，按 README 从零装一遍能通过 `deeptutor doctor`
 
 ## 3. backend-lifecycle（spec: backend-lifecycle）
 

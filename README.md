@@ -26,7 +26,14 @@ Apache-2.0 files vendored under `vendor/upstream/` (see that directory's `UPSTRE
 
 - DeepTutor installed and initialised on this machine, either:
   - the **Open DeepTutor desktop app** (bundles its own Python and core package), or
-  - a Python 3.11–3.14 install with `pip install "deeptutor[full]"` and `deeptutor init`.
+  - a Python 3.11–3.14 install: `pip install "deeptutor[server]"` then `deeptutor init`.
+
+`deeptutor[server]` is all this panel needs — core chat plus the FastAPI backend that serves
+`/ws` and `/api/*`. Measured on Windows + Python 3.13: **205 MB, ~90 s** from a cold wheel
+cache. Feature modules are separate extras and only matter for the features you use:
+`deeptutor[knowledge]` for knowledge bases/RAG, and likewise `[memory]`, `[questions]`,
+`[notebook]`, `[reading]`, … (`doctor` keeps reporting `rag: skip` — "Knowledge module is
+unavailable" — until `[knowledge]` is installed, which is expected, not a fault).
 - A model configured in DeepTutor (`deeptutor doctor --format json` reports
   `llm_config: pass`).
 - VS Code 1.90 or newer.
