@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+*.vsix
+coverage/
+
+# spike run artefacts are reproducible; keep the tooling, drop the dumps
+spike/out/
+
+.DS_Store
+Thumbs.db
+*.log

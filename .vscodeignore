@@ -1,0 +1,20 @@
+# Ship only what the extension needs at runtime.
+.vscode/**
+.vscode-test/**
+src/**
+vendor/**
+scripts/**
+spike/**
+docs/**
+openspec/**
+.agents/**
+.github/**
+node_modules/**
+coverage/**
+**/*.map
+**/*.test.ts
+tsconfig.json
+vitest.config.ts
+esbuild.js
+.gitignore
+.gitattributes

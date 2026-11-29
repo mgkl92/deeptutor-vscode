@@ -1,0 +1,32 @@
+schema: spec-driven
+
+context: |
+  Product: a VS Code extension that puts DeepTutor (github.com/HKUDS/DeepTutor) inside the
+  editor. It is a client for DeepTutor's learning/research agent runtime — not a coding agent
+  and not a Kilo Code/Cline clone.
+
+  Language: write every artifact in Simplified Chinese. Keep code, identifiers, API paths,
+  protocol field names, and commit messages in English.
+
+  Hard constraints (these are decisions, not discoverable facts — no code exists yet):
+  1. Zero fork of upstream DeepTutor. Consume only its public surface: WebSocket `/ws`
+     (turn protocol v2), REST `/api/*`, static/attachment `/files/*`, and the CLI
+     (`deeptutor serve`, `deeptutor doctor --format json`).
+  2. All network access happens in the extension host (Node). The webview never calls the
+     backend directly: its origin is `vscode-webview://<uuid>`, and upstream CORS only matches
+     `https?://`. Webview <-> extension uses postMessage only.
+  3. MVP targets one local user with `AUTH_ENABLED=false`. Multi-user auth, remote/hosted
+     backends, and bundling the Python runtime are non-goals for MVP.
+  4. Upstream wire contract (`PROTOCOL_VERSION = "2.0"`) can break compatibility. Vendor the
+     generated TypeScript contracts (`web/contracts`, `web/features/chat/transport`) and detect
+     drift in CI via `python scripts/export_frontend_contracts.py --check`.
+  5. Targets: Windows first (the developer machine), macOS and Linux must keep working.
+  6. Do not use the DeepTutor/HKUDS name as this extension's identity; it is an unofficial
+     client and must say so in its README and marketplace listing.
+
+rules:
+  proposal:
+    - Always include an explicit Non-goals section.
+    - State which upstream DeepTutor endpoints and files the change depends on.
+  tasks:
+    - Group tasks by milestone (spike, MVP, later phases) and keep each task small enough to verify in half a day.

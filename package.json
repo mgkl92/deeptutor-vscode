@@ -1,0 +1,103 @@
+{
+  "name": "deeptutor-vscode",
+  "displayName": "DeepTutor (unofficial)",
+  "description": "Unofficial VS Code client for DeepTutor — chat, research and knowledge-base Q&A from your editor.",
+  "version": "0.0.1",
+  "private": true,
+  "publisher": "deeptutor-unofficial",
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.90.0",
+    "node": ">=20.9.0"
+  },
+  "categories": [
+    "Education",
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "deeptutor.openPanel",
+        "title": "DeepTutor: Open Panel"
+      },
+      {
+        "command": "deeptutor.newChat",
+        "title": "DeepTutor: New Chat"
+      },
+      {
+        "command": "deeptutor.sendSelection",
+        "title": "DeepTutor: Send Selection to DeepTutor"
+      },
+      {
+        "command": "deeptutor.stopTurn",
+        "title": "DeepTutor: Stop Current Turn",
+        "enablement": "false"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "deeptutor",
+          "title": "DeepTutor",
+          "icon": "media/deeptutor.svg"
+        }
+      ]
+    },
+    "views": {
+      "deeptutor": [
+        {
+          "type": "webview",
+          "id": "deeptutor.chat",
+          "name": "Chat",
+          "contextualTitle": "DeepTutor"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "DeepTutor",
+      "properties": {
+        "deeptutor.backend.executable": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Absolute path to the `deeptutor` executable. Empty means auto-detect: `PATH`, then the Open DeepTutor desktop runtime."
+        },
+        "deeptutor.backend.port": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 65535,
+          "markdownDescription": "Backend port. `0` means read `backend_port` from the DeepTutor runtime settings, then fall back to 8001."
+        },
+        "deeptutor.backend.autoStart": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start the DeepTutor backend automatically when the panel is used."
+        },
+        "deeptutor.backend.home": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "DeepTutor runtime home (`DEEPTUTOR_HOME`). Empty means auto-detect the desktop workspace, then `~/.deeptutor`."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "node esbuild.js --production",
+    "watch": "node esbuild.js --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "drift": "node scripts/check-contract-drift.mjs",
+    "drift:write": "node scripts/check-contract-drift.mjs --write",
+    "ci": "npm run typecheck && npm run drift && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.23.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  }
+}

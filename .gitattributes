@@ -1,0 +1,6 @@
+# Vendored upstream files are hashed as text; keep them LF so a Windows
+# checkout cannot produce false contract drift.
+vendor/upstream/**/*.ts text eol=lf
+* text=auto eol=lf
+*.png binary
+*.svg text eol=lf
