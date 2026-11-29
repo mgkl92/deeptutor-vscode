@@ -3,7 +3,7 @@
 What was actually verified, by what, and what still needs human eyes. Run the whole sweep with:
 
 ```bash
-npm run ci                # drift + typecheck + build + 189 unit tests + extension host
+npm run ci                # drift + typecheck + build + 202 unit tests + extension host
 npm run test:backend      # 6 tests against a real DeepTutor backend (~50 s)
 openspec validate --all --strict
 ```
@@ -46,7 +46,8 @@ Last full sweep: **2026-11-29**, all green.
 | Error classes | `classifyError` + "does not call a missing model a connection problem" |
 | Commands and keys | manifest test: contributed + registered + no duplicate key + `editorHasSelection` |
 | Capability list from the backend | `capabilities.test.ts` (10) — parse/filter/sort, cache per port, fallback, and "publishes when the backend turns ready"; real endpoint in `test:backend` |
-| Answers as safe Markdown | `markdown.test.ts` (23) — blocks, code copy button, links, math, escaped HTML/script, real-answer fixture |
+| Answers as safe Markdown | `markdown.test.ts` (31) — blocks, code copy button, links, `$…$`/`$$…$$`/`\(…\)`/`\[…\]`, compact headings, escaped HTML/script, real-answer fixture |
+| Activity fold (narration + tools) | `render.test.ts` (14) — one fold, step/failure/char summary, open while running or after failure, escaped content |
 | History vs current turn | `render.test.ts` (9) — `.turn.history` + "Earlier in this conversation", `.turn.live` + "Current" |
 
 ### editor-context

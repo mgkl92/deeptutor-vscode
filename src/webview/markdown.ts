@@ -54,7 +54,15 @@ function renderBlocks(lines: string[], ctx: InlineContext): string {
     }
 
     if (ctx.math && /^ {0,3}\$\$/.test(line)) {
-      const consumed = consumeMathBlock(lines, i);
+      const consumed = consumeMathBlock(lines, i, "$$");
+      out.push(consumed.html);
+      i = consumed.next;
+      continue;
+    }
+
+    if (ctx.math && /^ {0,3}\\\[/.test(line)) {
+      // `\[ … \]` is the other display-math spelling models emit.
+      const consumed = consumeMathBlock(lines, i, "\\[");
       out.push(consumed.html);
       i = consumed.next;
       continue;
@@ -64,6 +72,17 @@ function renderBlocks(lines: string[], ctx: InlineContext): string {
     if (heading) {
       const level = heading[1].length;
       out.push(`<h${level}>${renderInline(heading[2], ctx)}</h${level}>`);
+      i += 1;
+      continue;
+    }
+
+    // Models often forget the space after the hashes (`##Answer`). Upstream
+    // normalises column-zero ATX headings for the same reason; code fences were
+    // consumed above, so samples inside them are untouched.
+    const compactHeading = /^ {0,3}(#{1,6})(?!#)([^\s#].*)$/.exec(line);
+    if (compactHeading) {
+      const level = compactHeading[1].length;
+      out.push(`<h${level}>${renderInline(compactHeading[2].trim(), ctx)}</h${level}>`);
       i += 1;
       continue;
     }
@@ -117,7 +136,7 @@ function renderBlocks(lines: string[], ctx: InlineContext): string {
 function startsBlock(lines: string[], index: number, ctx: InlineContext): boolean {
   const line = lines[index];
   if (/^ {0,3}(`{3,}|~{3,})\s*/.test(line)) return true;
-  if (ctx.math && /^ {0,3}\$\$/.test(line)) return true;
+  if (ctx.math && /^ {0,3}(\$\$|\\\[)/.test(line)) return true;
   if (/^ {0,3}#{1,6}\s+/.test(line)) return true;
   if (/^ {0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)) return true;
   if (/^ {0,3}>/.test(line)) return true;
@@ -152,24 +171,26 @@ function consumeFence(lines: string[], start: number, marker: string, language: 
   };
 }
 
-function consumeMathBlock(lines: string[], start: number): Consumed {
-  const first = lines[start].replace(/^ {0,3}\$\$/, "");
+function consumeMathBlock(lines: string[], start: number, open: "$$" | "\\["): Consumed {
+  const close = open === "$$" ? "$$" : "\\]";
+  const first = lines[start].replace(/^ {0,3}/, "").slice(open.length);
   const body: string[] = [];
-  let i = start;
+  let i = start + 1;
 
-  if (first.trim().endsWith("$$") && first.trim().length > 2) {
-    body.push(first.trim().replace(/\$\$\s*$/, ""));
-    i += 1;
+  const firstEnd = first.indexOf(close);
+  if (firstEnd >= 0) {
+    body.push(first.slice(0, firstEnd));
   } else {
     if (first.trim()) body.push(first);
-    i += 1;
     while (i < lines.length) {
-      if (lines[i].trim() === "$$") {
-        i += 1;
+      const line = lines[i];
+      const end = line.indexOf(close);
+      i += 1;
+      if (end >= 0) {
+        body.push(line.slice(0, end));
         break;
       }
-      body.push(lines[i]);
-      i += 1;
+      body.push(line);
     }
   }
 
@@ -296,6 +317,14 @@ function renderInline(source: string, ctx: InlineContext): string {
   text = text.replace(/`([^`\n]+)`/g, (_match, code: string) => keep(`<code>${escapeHtml(code)}</code>`));
 
   if (ctx.math) {
+    // Display math written inline, then inline math, then `$…$`. Code spans were
+    // stashed above, so a LaTeX sample in backticks keeps its delimiters.
+    text = text.replace(/(?<!\\)\$\$([^$\n]+?)\$\$/g, (_match, body: string) =>
+      keep(`<span class="math">${escapeHtml(body)}</span>`),
+    );
+    text = text.replace(/(?<!\\)\\\(([^()\n]+?)\\\)/g, (_match, body: string) =>
+      keep(`<span class="math">${escapeHtml(body)}</span>`),
+    );
     text = text.replace(
       /(?<![\\$])\$(?![\s$])([^$\n]+?)(?<![\s\\])\$(?![\d$])/g,
       (_match, body: string) => keep(`<span class="math">${escapeHtml(body)}</span>`),

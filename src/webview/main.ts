@@ -11,15 +11,14 @@ import {
 import type { AttachmentChip, CapabilityItem, HostToWebview, SessionListItem, WebviewToHost } from "../shared/messages";
 import type { ServerEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
 import {
+  renderActivity,
   renderCitations,
   renderError,
   renderHistory,
   renderLiveTurn,
-  renderNarration,
   renderPending,
   renderSessions,
   renderQuestions,
-  renderTools,
   statusText,
 } from "./render";
 
@@ -76,18 +75,11 @@ function paint(): void {
     }
   }
 
-  const narration = el("narration");
-  if (narration) {
-    const html = renderNarration(state);
-    narration.innerHTML = html;
-    narration.hidden = html === "";
-  }
-
-  const tools = el("tools");
-  if (tools) {
-    const html = renderTools(state);
-    tools.innerHTML = html;
-    tools.hidden = html === "";
+  const activity = el("activity");
+  if (activity) {
+    const html = renderActivity(state);
+    activity.innerHTML = html;
+    activity.hidden = html === "";
   }
 
   const answer = el("answer");

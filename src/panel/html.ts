@@ -71,16 +71,35 @@ export function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): s
         color: var(--vscode-descriptionForeground);
       }
       #scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-      #narration pre {
-        margin: 4px 0 0;
-        max-height: 12em;
+      /* Activity fold: narration + tool timeline in one quiet block. */
+      .activity {
+        border-left: 2px solid var(--vscode-panel-border, #8884);
+        padding-left: 6px;
+      }
+      .activity > summary {
+        cursor: pointer;
+        font-size: 0.85em;
+        color: var(--vscode-descriptionForeground);
+        list-style-position: inside;
+      }
+      .activity > summary:hover { color: var(--vscode-foreground); }
+      .activity .activityMarker { font-variant-emoji: text; }
+      .activity .activityMeta { opacity: 0.85; }
+      .activityBody {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 4px;
+      }
+      .activity .narration {
+        margin: 0;
+        max-height: 14em;
         overflow: auto;
         white-space: pre-wrap;
         font-family: var(--vscode-editor-font-family);
         font-size: 0.85em;
         color: var(--vscode-descriptionForeground);
       }
-      #narration summary { cursor: pointer; font-size: 0.85em; color: var(--vscode-descriptionForeground); }
       ul.tools { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
       ul.tools li {
         border-left: 2px solid var(--vscode-panel-border, #8884);
@@ -313,8 +332,7 @@ export function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): s
     </section>
     <div id="scroll">
       <section id="history" hidden></section>
-      <section id="narration" hidden></section>
-      <section id="tools" hidden></section>
+      <section id="activity" hidden></section>
       <section id="questions" hidden></section>
       <section id="answer" hidden></section>
       <section id="citations" hidden></section>

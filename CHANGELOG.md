@@ -7,9 +7,10 @@ First pre-release: the sidebar is a working DeepTutor client.
 ### Added
 
 - **Chat surface** in the sidebar: streamed answers rendered as safe Markdown (code blocks
-  with copy, tables, math, clickable links), collapsible working notes, a tool-call timeline,
-  citations, a question form for `wait_for_input`, copy-to-clipboard and a category-aware error
-  banner. Loaded history and the current turn are visually distinct.
+  with copy, tables, math in `$…$`, `$$…$$`, `\(…\)` and `\[…\]`, clickable links, compact
+  headings), narration and tool steps folded into one **Activity** block, citations, a question
+  form for `wait_for_input`, copy-to-clipboard and a category-aware error banner. Loaded history
+  and the current turn are visually distinct.
 - **Backend lifecycle**: finds DeepTutor via setting, `PATH` or the Open DeepTutor desktop
   runtime (`active.json` → bundled Python), starts `deeptutor serve`, waits for
   `/health/ready`, reuses an already-running backend, and only ever stops a process it started.

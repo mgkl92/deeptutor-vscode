@@ -198,3 +198,58 @@ describe("real answer fixture", () => {
     }
   });
 });
+
+describe("alternative math delimiters", () => {
+  it("renders display math with square-bracket delimiters", () => {
+    const single = renderMarkdown(String.raw`\[c_1 v_1 + c_2 v_2\]`);
+    expect(single).toContain('<div class="math block">c_1 v_1 + c_2 v_2</div>');
+
+    const multi = renderMarkdown(String.raw`\[
+A\mathbf{x} = \mathbf{b}
+\]`);
+    expect(multi).toContain(String.raw`<div class="math block">A\mathbf{x} = \mathbf{b}</div>`);
+  });
+
+  it("renders inline math with parenthesis delimiters", () => {
+    const html = renderMarkdown(String.raw`The map \(f: V \to W\) is linear.`);
+    expect(html).toContain(String.raw`<span class="math">f: V \to W</span>`);
+  });
+
+  it("renders $$...$$ written mid-line as math", () => {
+    const html = renderMarkdown("so $$c_1 v_1$$ holds");
+    expect(html).toContain('<span class="math">c_1 v_1</span>');
+  });
+
+  it("keeps delimiters inside code as written", () => {
+    const inline = renderMarkdown("use `\(x\)` or");
+    expect(inline).toContain("<code>\(x\)</code>");
+    expect(inline).not.toContain('<span class="math">x</span>');
+
+    const fenced = renderMarkdown("```tex\n\[y\]\n```");
+    expect(fenced).toContain("\[y\]");
+    expect(fenced).not.toContain('<div class="math block">y</div>');
+  });
+
+  it("keeps an unclosed bracket delimiter as math to the end", () => {
+    const html = renderMarkdown(String.raw`\[x + y`);
+    expect(html).toContain('<div class="math block">x + y</div>');
+  });
+});
+
+describe("compact headings", () => {
+  it("renders a heading whose hashes have no space", () => {
+    expect(renderMarkdown("##Answer\n\ntext")).toContain("<h2>Answer</h2>");
+    expect(renderMarkdown("#Heading")).toContain("<h1>Heading</h1>");
+  });
+
+  it("keeps the spaced form working", () => {
+    expect(renderMarkdown("### Spaced")).toContain("<h3>Spaced</h3>");
+  });
+
+  it("does not touch hashes inside a code fence", () => {
+    const html = renderMarkdown("```bash\n#include <stdio.h>\n## comment\n```");
+    expect(html).toContain("#include &lt;stdio.h&gt;");
+    expect(html).toContain("## comment");
+    expect(html).not.toContain("<h1>");
+  });
+});

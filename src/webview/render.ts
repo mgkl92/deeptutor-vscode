@@ -1,6 +1,7 @@
 import type { ChatState } from "../ui/reducer";
 import type { AttachmentChip, SessionListItem } from "../shared/messages";
 import { escapeHtml, renderMarkdown } from "./markdown";
+import type { ToolEntry } from "../ui/reducer";
 
 /**
  * Pure renderers for the panel. Strings in, HTML strings out; no DOM access, so
@@ -32,14 +33,42 @@ function turnLabel(state: ChatState): string {
   }
 }
 
-export function renderNarration(state: ChatState): string {
-  if (!state.narration.trim()) return "";
-  return `<details><summary>Working notes (${state.narration.length} chars)</summary><pre>${escapeHtml(state.narration)}</pre></details>`;
+/**
+ * Everything the turn did around the answer — narration and tool steps — in one
+ * collapsible block (spec: chat-surface 工具调用与结果时间线). It opens while the
+ * turn is busy or after a tool failed, and folds away once it is quiet.
+ */
+export function renderActivity(state: ChatState): string {
+  const narration = state.narration.trim();
+  const tools = state.tools;
+  if (!narration && tools.length === 0) return "";
+
+  const failed = tools.filter((tool) => tool.status === "error").length;
+  const running = tools.some((tool) => tool.status === "running");
+  const busy =
+    running ||
+    state.status === "running" ||
+    state.status === "connecting" ||
+    state.status === "waiting_input";
+  const open = busy || failed > 0;
+
+  const meta: string[] = [];
+  if (tools.length > 0) meta.push(`${tools.length} step${tools.length === 1 ? "" : "s"}`);
+  if (failed > 0) meta.push(`${failed} failed`);
+  if (narration) meta.push(`${state.narration.length} chars`);
+
+  const marker = running ? "⟳ " : failed > 0 ? "⚠ " : "";
+  const narrationHtml = narration ? `<pre class="narration">${escapeHtml(state.narration)}</pre>` : "";
+  const toolsHtml = tools.length > 0 ? renderToolRows(tools) : "";
+
+  return `<details class="activity"${open ? " open" : ""}>
+    <summary><span class="activityMarker">${marker}</span>Activity <span class="activityMeta muted">${escapeHtml(meta.join(" · "))}</span></summary>
+    <div class="activityBody">${narrationHtml}${toolsHtml}</div>
+  </details>`;
 }
 
-export function renderTools(state: ChatState): string {
-  if (state.tools.length === 0) return "";
-  const rows = state.tools
+function renderToolRows(tools: ToolEntry[]): string {
+  const rows = tools
     .map((tool) => {
       const marker = tool.status === "running" ? "⟳" : tool.status === "error" ? "✗" : "✓";
       const args = tool.argsPreview ? `<div class="args">${escapeHtml(tool.argsPreview)}</div>` : "";
@@ -50,10 +79,6 @@ export function renderTools(state: ChatState): string {
   return `<ul class="tools">${rows}</ul>`;
 }
 
-/**
- * The current turn (spec: chat-surface 历史轮次与实时轮次可区分). The wrapper
- * class is what the stylesheet uses to separate it from loaded history.
- */
 export function renderLiveTurn(state: ChatState): string {
   const answer = state.answer.trim();
   const sent = renderSent(state);

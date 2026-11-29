@@ -9,9 +9,7 @@ The sidebar panel, what each region means, and the keys that drive it. Spec:
 ┌ DeepTutor   [ capability ▾ ]  [ New ] ┐   toolbar
 │ Working… · backend reused :8001       │   status line
 ├───────────────────────────────────────┤
-│ ▸ Working notes (1 240 chars)         │   narration: dim, collapsible
-│ ✓ web_search  {"query":"fourier"}     │   tool timeline
-│ ✗ exec  Error: exit code 1            │
+│ ▸ Activity  3 steps · 1 failed        │   narration + tool timeline, folded
 │                                       │
 │ The Fourier transform maps …          │   answer (copyable)
 │ 12 345 tokens · $0.0015               │   usage
@@ -24,8 +22,7 @@ The sidebar panel, what each region means, and the keys that drive it. Spec:
 | Region | Source event | Behaviour |
 |:--|:--|:--|
 | Status line | transport + backend state | six states below |
-| Working notes | `thinking`, plus `content` the round marked as narration | collapsed by default; capped at 200 000 chars |
-| Tool timeline | `tool_call` / `tool_result` | one row per call; ✓ ok, ✗ error, ⟳ running |
+| Activity | `thinking` + `content` the round marked as narration, `tool_call` / `tool_result` | one fold per turn: narration and tool rows; summary shows steps, failures and narration size; open while running or after a failure, folded when done; narration capped at 200 000 chars |
 | Answer | `content` the round marked `finish`, or `result.metadata.response` | Markdown (see below); `Copy answer` writes the original Markdown to the clipboard |
 | Usage | `progress` / `done` `usage_summary`, `cost_summary` | tokens and dollars when the backend reports them |
 | Citations | `sources` | local paths open in the editor at the line; URLs open in the browser |
@@ -90,7 +87,7 @@ Answers are rendered as Markdown by a renderer that lives in the webview bundle
 
 | Markdown | Rendered as |
 |:--|:--|
-| `#` … `######` | headings, sizes capped at 1.25× |
+| `#` … `######`, and `##Heading` without the space | headings, sizes capped at 1.25× |
 | `-`, `*`, `1.` (indented = nested) | lists |
 | `| a | b |` + delimiter row | table with left/center/right alignment |
 | `>` | blockquote |
@@ -99,7 +96,11 @@ Answers are rendered as Markdown by a renderer that lives in the webview bundle
 | fenced ```` ```lang ```` | code block with a language label and **Copy** |
 | `**bold**`, `_italic_`, `~~gone~~` | emphasis |
 | `[label](target)`, `<https://…>`, bare URLs | clickable link |
-| `$…$`, `$$…$$` | math-styled monospace text |
+| `$…$`, `$$…$$`, `\(…\)`, `\[…\]` | math-styled monospace text; delimiters inside code stay literal |
+
+The **Activity** fold keeps a long turn readable: narration and every tool step live in
+one collapsed block once the turn is quiet, and open by themselves while it is running or
+when a tool failed. History turns keep their own one-line tool rows.
 
 Links never carry an `href`: clicking one (or pressing <kbd>Enter</kbd> on it)
 posts the target to the extension host, which opens `http:`/`https:`/`mailto:`

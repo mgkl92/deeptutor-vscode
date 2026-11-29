@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { initialState, type ChatState } from "../ui/reducer";
-import { renderHistory, renderLiveTurn, renderSent } from "../webview/render";
+import { renderActivity, renderHistory, renderLiveTurn, renderSent } from "../webview/render";
 import type { HistoryTurn } from "../sessions/history";
 import type { AttachmentChip } from "../shared/messages";
 
@@ -89,5 +89,63 @@ describe("renderSent", () => {
     const html = renderSent(stateWith({ sent: [chip] }));
     expect(html).toContain('class="chips sent"');
     expect(html).toContain('data-sent="0"');
+  });
+});
+
+describe("activity fold", () => {
+  const tool = (overrides: Partial<ChatState["tools"][number]> = {}) => ({
+    id: "t1",
+    name: "web_search",
+    argsPreview: '{"query":"fourier"}',
+    status: "ok" as const,
+    ...overrides,
+  });
+
+  it("renders nothing when there is no activity", () => {
+    expect(renderActivity(initialState)).toBe("");
+  });
+
+  it("folds narration and tool steps into one closed block when the turn is done", () => {
+    const html = renderActivity(
+      stateWith({
+        status: "completed",
+        narration: "Looking this up.",
+        tools: [tool(), tool({ id: "t2", name: "exec", status: "ok" })],
+      }),
+    );
+    expect(html).toContain('<details class="activity">');
+    expect(html).toContain("<summary>");
+    expect(html).toContain("Activity");
+    expect(html).toContain("2 steps");
+    expect(html).toContain("16 chars");
+    expect(html).toContain('<pre class="narration">Looking this up.</pre>');
+    expect(html).toContain('<li class="tool ok">');
+    expect(html).not.toContain(" open>");
+  });
+
+  it("opens while the turn is running", () => {
+    const html = renderActivity(stateWith({ status: "running", tools: [tool({ status: "running" })] }));
+    expect(html).toContain('<details class="activity" open>');
+    expect(html).toContain("1 step");
+    expect(html).toContain("⟳");
+  });
+
+  it("opens and counts failures", () => {
+    const html = renderActivity(
+      stateWith({ status: "completed", tools: [tool(), tool({ id: "t2", status: "error", resultPreview: "exit 1" })] }),
+    );
+    expect(html).toContain('<details class="activity" open>');
+    expect(html).toContain("1 failed");
+    expect(html).toContain("⚠");
+    expect(html).toContain('<li class="tool error">');
+  });
+
+  it("escapes narration and tool text", () => {
+    const html = renderActivity(
+      stateWith({ status: "running", narration: "<b>hi</b>", tools: [tool({ argsPreview: "<img onerror=x>" })] }),
+    );
+    expect(html).toContain("&lt;b&gt;hi&lt;/b&gt;");
+    expect(html).toContain("&lt;img onerror=x&gt;");
+    expect(html).not.toContain("<b>");
   });
 });
