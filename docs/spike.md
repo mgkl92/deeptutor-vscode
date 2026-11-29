@@ -79,7 +79,7 @@ seq 1   session
 seq 2   stage_start
 seq 3   progress
 seq 4..20 thinking / content （已产生的内容）
-seq 21  error  "Turn cancelled"  metadata={turn_terminal:true, status:"failed", error_code:...}
+seq 21  error  "Turn cancelled"  metadata={turn_terminal:true, status:"cancelled", error_code:""}
 seq 22  done   metadata.status = "cancelled"
 (无 seq) command_ack  {command_type:"cancel_turn", accepted:true}   ← 比终态晚约 100ms
 ```
@@ -89,6 +89,7 @@ seq 22  done   metadata.status = "cancelled"
 - **`command_ack` 没有 `seq`**，是另一类帧；它**在终态事件之后**才到达（服务端要等 ownership 释放才回 ack）。
 - 因此"已取消"这个状态只能从终态 `done.metadata.status` 得到，`command_ack` 只是后置确认；界面不能等 ack 才解锁。
 - 已产生的内容完整保留在 `thinking`/`content` 里。
+- 取消时 `error` 与 `done` 的 `metadata.status` **都是 `cancelled`**（早先这里记成 `failed`，由 transport 单测按真实夹具纠正）。
 
 ### 3.2 追问往返
 
