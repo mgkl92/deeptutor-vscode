@@ -1,0 +1,165 @@
+{
+  "id": "unified_1795940860177_462291bf",
+  "title": "社招算法大纲设计",
+  "created_at": 1795940860.1772828,
+  "updated_at": 1795946087.6847837,
+  "capability": "mastery_path",
+  "active_turn_id": "",
+  "messages": [
+    {
+      "id": 1,
+      "role": "user",
+      "content": "Use the materials I chose and design the outline for this goal with me.",
+      "capability": "mastery_path",
+      "attachments": [],
+      "events": [],
+      "created_at": 1795940860.6090775
+    },
+    {
+      "id": 2,
+      "role": "assistant",
+      "content": "",
+      "capability": "mastery_path",
+      "attachments": [],
+      "events": [
+        {
+          "type": "tool_call",
+          "seq": 21,
+          "content": "workspace_list",
+          "metadata": {
+            "tool_name": "workspace_list",
+            "call_id": "chat-loop-0-tool-0-59b080c468",
+            "args": "{\"depth\": 3}"
+          }
+        },
+        {
+          "type": "tool_call",
+          "seq": 22,
+          "content": "mastery_status",
+          "metadata": {
+            "tool_name": "mastery_status",
+            "call_id": "chat-loop-0-tool-1-8acdc82533",
+            "args": "{\"include_teaching_history\": false}"
+          }
+        },
+        {
+          "type": "tool_result",
+          "seq": 27,
+          "content": "{\n  \"entries\": [\n    {\n      \"path\": \"outputs\",\n      \"name\": \"outputs\",\n      \"",
+          "metadata": {
+            "tool_name": "workspace_list",
+            "call_id": "chat-loop-0-tool-0-59b080c468"
+          }
+        },
+        {
+          "type": "tool_result",
+          "seq": 28,
+          "content": "{\"status\": \"empty\", \"path_revision\": 1, \"path_id\": \"topic_b37b883c7a4540d3a00054",
+          "metadata": {
+            "tool_name": "mastery_status",
+            "call_id": "chat-loop-0-tool-1-8acdc82533"
+          }
+        }
+      ],
+      "created_at": 1795940865.880771
+    },
+    {
+      "id": 3,
+      "role": "user",
+      "content": "继续",
+      "capability": "mastery_path",
+      "attachments": [],
+      "events": [],
+      "created_at": 1795940875.8594856
+    },
+    {
+      "id": 8,
+      "role": "assistant",
+      "content": "我先说明一件事实：这个目标下目前没有挂上任何资料文件，工作区里也是空的，我读不到你的笔记或题单。所以这一版大纲我会按目标本身来搭——**社招笔试和面试的高频考点 + LeetCode 的题目结构 + 你的 C++**——你之后随时可以把资料补进来，我再据此细化。\n\n在动笔之前，有 4 件事我从目标里读不出来，只能问你：大纲搭好了，一共 9 个模块、34 个知识点。我把它讲一遍，重点讲**为什么是这个顺序**：\n\n**第 0 层 · 底座**\n1. **解题底盘：从数据规模到复杂度** — 拿到陌生题先看 $n$：$n \\le 10^5$ 基本排除了 $O(n^2)$。这一步能帮你砍掉一大半错误方向，也是最容易被跳过的一步。\n2. **线性扫描技巧：双指针、滑动窗口、前缀和** — 面试出现频率最高的一类，而且边界最容易写错。\n3. **有序性与二分** — 从「找值」升级到「二分答案」，这",
+      "capability": "mastery_path",
+      "attachments": [],
+      "events": [
+        {
+          "type": "tool_call",
+          "seq": 276,
+          "content": "ask_user",
+          "metadata": {
+            "tool_name": "ask_user",
+            "call_id": "chat-loop-0-tool-0-57ecfba18b",
+            "args": "{\"intro\": \"这四个答案会直接决定大纲的起点、宽度和每步的大小，按你真实情况选就好，选得保守不吃亏。\", \"questions\": [{\"id\": \"base\", \"header\": \"现有基"
+          }
+        },
+        {
+          "type": "tool_result",
+          "seq": 279,
+          "content": "[awaiting user reply to: 你现在的算法水平大概在哪一档？（做过多少题、哪种难度能独立做出来）, 对你来说「这个目标算完成」是什么样子？,",
+          "metadata": {
+            "tool_name": "ask_user",
+            "call_id": "chat-loop-0-tool-0-57ecfba18b"
+          }
+        },
+        {
+          "type": "wait_for_input",
+          "seq": 280,
+          "content": "这四个答案会直接决定大纲的起点、宽度和每步的大小，按你真实情况选就好，选得保守不吃亏。\n\n1. 现有基础: 你现在的算法水平大概在哪一档？（做过多少题、哪种难度",
+          "metadata": {}
+        },
+        {
+          "type": "progress",
+          "seq": 281,
+          "content": "",
+          "metadata": {}
+        }
+      ],
+      "created_at": 1795941054.1283534
+    },
+    {
+      "id": 9,
+      "role": "user",
+      "content": "https://leetcode.cn/u/endlesscheng/",
+      "capability": "mastery_path",
+      "attachments": [],
+      "events": [],
+      "created_at": 1795941056.860961
+    },
+    {
+      "id": 10,
+      "role": "assistant",
+      "content": "",
+      "capability": "mastery_path",
+      "attachments": [],
+      "events": [
+        {
+          "type": "error",
+          "seq": 4,
+          "content": "Turn cancelled",
+          "metadata": {}
+        },
+        {
+          "type": "done",
+          "seq": 5,
+          "content": "",
+          "metadata": {}
+        }
+      ],
+      "created_at": 1795941058.5051699
+    },
+    {
+      "id": 14,
+      "role": "user",
+      "content": "https://leetcode.cn/u/endlesscheng/\n这个博主有很多题解帖子，你可以参考一下，我的建议是以夯实基础，再推难度",
+      "capability": "mastery_path",
+      "attachments": [
+        {
+          "type": "image",
+          "url": "/files/attachments/unified_1795940860177_462291bf/b893053a1944/image.png?dt_workspace=",
+          "filename": "image.png",
+          "mime_type": "image/png",
+          "id": "b893053a1944"
+        }
+      ],
+      "events": [],
+      "created_at": 1795941099.3961577
+    }
+  ]
+}

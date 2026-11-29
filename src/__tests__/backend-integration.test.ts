@@ -7,6 +7,8 @@ import { BackendSupervisor, createSupervisorDeps } from "../backend/supervisor";
 import { TurnTransport } from "../transport/transport";
 import { beginTurn, initialState, reduce, type ChatState } from "../ui/reducer";
 import { fileAttachment, toWireAttachments } from "../context/attachments";
+import { SessionApi } from "../sessions/client";
+import { turnsFromDetail } from "../sessions/history";
 import type { ServerEvent, StreamEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
 
 /**
@@ -155,6 +157,66 @@ describe.skipIf(!canRun)("backend lifecycle against a real DeepTutor", () => {
     if (final.sessionId) {
       await fetch(`http://127.0.0.1:${PORT}/api/sessions/${final.sessionId}`, { method: "DELETE" }).catch(() => {});
     }
+    await owner.stop();
+  }, 240_000);
+
+  it("lists, searches, reopens, renames and deletes a conversation", async () => {
+    expect(located.ok).toBe(true);
+    if (!located.ok) return;
+
+    const deps = createSupervisorDeps(() => {});
+    const owner = new BackendSupervisor(() => ({ ...config, port: PORT }), deps);
+    await owner.ensureRunning({ timeoutMs: 180_000, pollMs: 1_000 });
+    const base = `http://127.0.0.1:${PORT}`;
+    const api = new SessionApi(() => base);
+
+    // 1. produce a conversation with a unique marker in the question
+    const marker = `zebra${Date.now().toString(36)}`;
+    let final: ChatState = initialState;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("turn did not finish in 120s")), 120_000);
+      let state: ChatState = beginTurn(initialState, { capability: "chat" });
+      const transport = new TurnTransport({
+        url: `ws://127.0.0.1:${PORT}/ws`,
+        onEvent: (event: ServerEvent) => {
+          state = reduce(state, event);
+          if (event.type === "done") {
+            clearTimeout(timer);
+            final = state;
+            transport.stop();
+            resolve();
+          }
+        },
+      });
+      transport.connect();
+      setTimeout(() => transport.startTurn({ capability: "chat", content: `Reply with exactly: ${marker}` }), 250);
+    });
+    const sessionId = final.sessionId;
+    expect(sessionId).toBeTruthy();
+    if (!sessionId) return;
+
+    // 2. it is listed, newest first
+    const listed = await api.list();
+    expect(listed.some((session) => session.id === sessionId)).toBe(true);
+
+    // 3. it is findable by a word from its messages
+    const hits = await api.search(marker);
+    expect(hits.map((session) => session.id)).toContain(sessionId);
+
+    // 4. reopening rebuilds the transcript
+    const detail = await api.detail(sessionId);
+    expect(detail?.messages.length).toBeGreaterThanOrEqual(2);
+    const turns = turnsFromDetail(detail!, { baseUrl: base });
+    expect(turns[0].question).toContain(marker);
+
+    // 5. renaming sticks
+    expect(await api.rename(sessionId, "renamed by test")).toBe(true);
+    expect((await api.detail(sessionId))?.title).toBe("renamed by test");
+
+    // 6. deleting removes it
+    expect(await api.remove(sessionId)).toBe(true);
+    expect((await api.list()).some((session) => session.id === sessionId)).toBe(false);
+
     await owner.stop();
   }, 240_000);
 

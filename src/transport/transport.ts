@@ -148,6 +148,21 @@ export class TurnTransport {
     } as ClientCommand);
   }
 
+  /**
+   * Subscribe to a turn this client did not start (opening a session with an
+   * active turn). `after_seq` is exclusive: 0 replays from the first event.
+   */
+  subscribeTurn(turnId: string, afterSeq = 0): void {
+    this.turnId = turnId;
+    this.client.setResumeCursor(turnId, afterSeq);
+    this.client.send({
+      type: "subscribe_turn",
+      protocol_version: SUPPORTED_PROTOCOL_VERSION,
+      turn_id: turnId,
+      after_seq: afterSeq,
+    } as ClientCommand);
+  }
+
   setResumeCursor(turnId: string | null, afterSeq: number): void {
     this.turnId = turnId;
     this.client.setResumeCursor(turnId, afterSeq);

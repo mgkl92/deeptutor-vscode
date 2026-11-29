@@ -43,6 +43,10 @@ export interface ChatError {
   remedies?: string[];
 }
 
+import type { HistoryTurn } from "../sessions/history";
+
+export type { HistoryTurn };
+
 export interface ChatState {
   status: ChatStatus;
   sessionId?: string;
@@ -64,6 +68,8 @@ export interface ChatState {
    * What this turn was sent with. Kept on the state so a sent message stays
    * traceable: the chips remain clickable after the turn finishes.
    */
+  /** Completed turns loaded from a saved session, oldest first. */
+  history: HistoryTurn[];
   sent: AttachmentChip[];
   /**
    * Text streamed but not yet classified. DeepTutor streams every round's text
@@ -84,6 +90,7 @@ export const initialState: ChatState = {
   seq: 0,
   sent: [],
   pending: {},
+  history: [],
 };
 
 export function reduce(state: ChatState, event: ServerEvent): ChatState {
@@ -171,6 +178,16 @@ export function markStopped(state: ChatState): ChatState {
 
 export function clearConversation(state: ChatState): ChatState {
   return { ...initialState, status: "idle", seq: state.seq };
+}
+
+/** Replace the transcript with a loaded session's turns. */
+export function loadHistory(state: ChatState, turns: HistoryTurn[]): ChatState {
+  return {
+    ...initialState,
+    history: turns,
+    status: "idle",
+    seq: state.seq,
+  };
 }
 
 // ---------------------------------------------------------------------------

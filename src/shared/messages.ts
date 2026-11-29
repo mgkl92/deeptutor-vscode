@@ -1,4 +1,5 @@
 import type { ServerEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
+import type { HistoryTurn } from "../sessions/history";
 
 /** Messages the webview sends to the extension host. */
 export type WebviewToHost =
@@ -10,6 +11,10 @@ export type WebviewToHost =
   | { type: "newChat" }
   | { type: "copy"; text: string }
   | { type: "removeAttachment"; id: string }
+  | { type: "listSessions"; query?: string }
+  | { type: "openSession"; id: string }
+  | { type: "renameSession"; id: string; title: string }
+  | { type: "deleteSession"; id: string }
   | { type: "openSource"; target: SourceTarget };
 
 /** Messages the extension host sends to the webview. */
@@ -17,12 +22,22 @@ export type HostToWebview =
   | { type: "backendState"; state: unknown }
   | { type: "capabilities"; items: CapabilityItem[] }
   | { type: "attachments"; items: AttachmentChip[] }
+  | { type: "sessions"; items: SessionListItem[]; currentId?: string }
+  | { type: "history"; turns: HistoryTurn[]; sessionId: string; activeTurnId?: string }
   | { type: "event"; event: ServerEvent }
   | { type: "transportState"; state: string }
   | { type: "hostError"; category: string; message: string; remedies?: string[] }
   | { type: "attachSelection"; text: string; fileName: string; startLine: number; endLine: number }
   | { type: "newChat" }
   | { type: "stopTurn" };
+
+export interface SessionListItem {
+  id: string;
+  title: string;
+  updatedAt?: number;
+  capability?: string;
+  activeTurnId?: string;
+}
 
 /** What the panel needs to show an attachment; the base64 payload stays in the host. */
 export interface AttachmentChip {

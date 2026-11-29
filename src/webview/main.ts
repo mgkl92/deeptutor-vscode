@@ -3,18 +3,21 @@ import {
   clearConversation,
   initialState,
   markBackendFailure,
+  loadHistory,
   markConnecting,
   reduce,
   type ChatState,
 } from "../ui/reducer";
-import type { AttachmentChip, CapabilityItem, HostToWebview, WebviewToHost } from "../shared/messages";
+import type { AttachmentChip, CapabilityItem, HostToWebview, SessionListItem, WebviewToHost } from "../shared/messages";
 import type { ServerEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
 import {
   renderAnswer,
   renderCitations,
   renderError,
+  renderHistory,
   renderNarration,
   renderPending,
+  renderSessions,
   renderQuestions,
   renderSent,
   renderTools,
@@ -42,6 +45,8 @@ let capabilities: CapabilityItem[] = [];
 let backendText: string | undefined;
 let selectedCapability = "chat";
 let pending: AttachmentChip[] = [];
+let sessions: SessionListItem[] = [];
+let currentSessionId: string | undefined;
 
 const el = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
 
@@ -51,6 +56,27 @@ function post(message: WebviewToHost): void {
 
 function paint(): void {
   setText("status", statusText(state, backendText));
+
+  const history = el("history");
+  if (history) {
+    const html = renderHistory(state);
+    history.innerHTML = html;
+    history.hidden = html === "";
+  }
+
+  const list = el("sessionList");
+  if (list) {
+    list.innerHTML = renderSessions(sessions, currentSessionId);
+    for (const button of Array.from(list.querySelectorAll<HTMLButtonElement>("button.sessionOpen"))) {
+      button.addEventListener("click", () => post({ type: "openSession", id: button.dataset.id ?? "" }));
+    }
+    for (const button of Array.from(list.querySelectorAll<HTMLButtonElement>("button.sessionRename"))) {
+      button.addEventListener("click", () => startRename(button.dataset.id ?? ""));
+    }
+    for (const button of Array.from(list.querySelectorAll<HTMLButtonElement>("button.sessionDelete"))) {
+      button.addEventListener("click", () => confirmDelete(button));
+    }
+  }
 
   const narration = el("narration");
   if (narration) {
@@ -200,6 +226,18 @@ function wire(): void {
     paint();
     post({ type: "newChat" });
   });
+  el("historyToggle")?.addEventListener("click", () => {
+    const panel = el("sessionsPanel");
+    if (!panel) return;
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) post({ type: "listSessions" });
+  });
+  el("sessionSearch")?.addEventListener("keydown", (event) => {
+    const keyboard = event as KeyboardEvent;
+    if (keyboard.key !== "Enter") return;
+    const query = (event.target as HTMLInputElement).value;
+    post({ type: "listSessions", query });
+  });
   el("capability")?.addEventListener("change", (event) => {
     selectedCapability = (event.target as HTMLSelectElement).value;
   });
@@ -237,6 +275,16 @@ window.addEventListener("message", (event: MessageEvent<HostToWebview>) => {
       pending = message.items;
       paint();
       break;
+    case "sessions":
+      sessions = message.items;
+      currentSessionId = message.currentId;
+      paint();
+      break;
+    case "history":
+      currentSessionId = message.sessionId;
+      state = loadHistory(state, message.turns);
+      paint();
+      break;
     case "event":
       state = reduce(state, message.event as ServerEvent);
       paint();
@@ -270,6 +318,49 @@ function appendSelection(message: { text: string; fileName: string; startLine: n
   const header = `From ${message.fileName}:${message.startLine}-${message.endLine}:\n`;
   input.value = `${header}${message.text}\n\n${input.value}`;
   input.focus();
+}
+
+function startRename(id: string): void {
+  const row = document.querySelector<HTMLElement>(`.sessionRow[data-id="${CSS.escape(id)}"]`);
+  const button = row?.querySelector<HTMLButtonElement>("button.sessionOpen");
+  if (!row || !button) return;
+  const input = document.createElement("input");
+  input.type = "text";
+  input.value = button.textContent ?? "";
+  input.className = "sessionRenameInput";
+  row.replaceChild(input, button);
+  input.focus();
+  input.select();
+  const commit = (save: boolean): void => {
+    const title = input.value.trim();
+    if (save && title) post({ type: "renameSession", id, title });
+    else post({ type: "listSessions" });
+  };
+  input.addEventListener("keydown", (event) => {
+    const keyboard = event as KeyboardEvent;
+    if (keyboard.key === "Enter") commit(true);
+    if (keyboard.key === "Escape") commit(false);
+  });
+  input.addEventListener("blur", () => commit(false));
+}
+
+/** Two clicks: the first asks, the second deletes (spec 7.5: confirm before deleting). */
+function confirmDelete(button: HTMLButtonElement): void {
+  const id = button.dataset.id ?? "";
+  if (button.dataset.confirm !== "1") {
+    button.dataset.confirm = "1";
+    button.textContent = "sure?";
+    button.title = "Click again to delete this conversation";
+    setTimeout(() => {
+      if (button.dataset.confirm === "1") {
+        button.dataset.confirm = "";
+        button.textContent = "×";
+        button.title = "Delete";
+      }
+    }, 4000);
+    return;
+  }
+  post({ type: "deleteSession", id });
 }
 
 function describeBackend(backend: { kind?: string; port?: number; reused?: boolean; detail?: string }): string {

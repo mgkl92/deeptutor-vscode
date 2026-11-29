@@ -369,6 +369,23 @@ describe("TurnTransport reconnect", () => {
     expect(ctx.transport.cursor).toEqual({ turnId, afterSeq });
   });
 
+  it("subscribes to a turn this client did not start (opening a session)", () => {
+    const ctx = setup();
+    ctx.transport.connect();
+    ctx.socket.open();
+
+    ctx.transport.subscribeTurn("turn-e2e-1", 0);
+
+    const subscribe = ctx.socket.sent.find((command) => command.type === "subscribe_turn");
+    expect(subscribe).toMatchObject({
+      type: "subscribe_turn",
+      turn_id: "turn-e2e-1",
+      after_seq: 0,
+      protocol_version: "2.0",
+    });
+    expect(ctx.transport.ids.turnId).toBe("turn-e2e-1");
+  });
+
   it("stops for good once told to stop", () => {
     const ctx = setup();
     ctx.transport.connect();

@@ -1,5 +1,5 @@
 import type { ChatState } from "../ui/reducer";
-import type { AttachmentChip } from "../shared/messages";
+import type { AttachmentChip, SessionListItem } from "../shared/messages";
 
 /**
  * Pure renderers for the panel. Strings in, HTML strings out; no DOM access, so
@@ -133,6 +133,51 @@ export function renderSent(state: ChatState): string {
     )
     .join("");
   return `<div class="chips sent">${chips}</div>`;
+}
+
+/** Past turns of the opened conversation, oldest first. */
+export function renderHistory(state: ChatState): string {
+  if (state.history.length === 0) return "";
+  return state.history
+    .map((turn) => {
+      const chips = turn.questionAttachments.length
+        ? `<div class="chips sent">${turn.questionAttachments
+            .map((chip, index) => `<button class="citation sent" data-history="${index}" data-turn="${escapeHtml(turn.id)}" title="${escapeHtml(chip.path)}">${escapeHtml(chip.label)}</button>`)
+            .join("")}</div>`
+        : "";
+      const tools = turn.tools.length
+        ? `<ul class="tools">${turn.tools
+            .map((tool) => `<li class="tool ${tool.status}"><span class="marker">${tool.status === "error" ? "✗" : "✓"}</span><span class="name">${escapeHtml(tool.name)}</span></li>`)
+            .join("")}</ul>`
+        : "";
+      return `<div class="turn">
+        <div class="question"><strong>You</strong></div>
+        <div class="answer past">${escapeHtml(turn.question)}</div>
+        ${chips}
+        ${tools}
+        ${turn.answer ? `<div class="answer past">${escapeHtml(turn.answer)}</div>` : ""}
+      </div>`;
+    })
+    .join("");
+}
+
+/** Saved conversations, newest first, with the current one highlighted. */
+export function renderSessions(items: SessionListItem[], currentId: string | undefined): string {
+  if (items.length === 0) {
+    return `<p class="muted">No conversations yet.</p>`;
+  }
+  return items
+    .map((item) => {
+      const active = item.id === currentId ? " active" : "";
+      const when = item.updatedAt ? new Date(item.updatedAt * 1000).toLocaleDateString() : "";
+      return `<div class="sessionRow${active}" data-id="${escapeHtml(item.id)}">
+        <button class="sessionOpen" data-id="${escapeHtml(item.id)}" title="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button>
+        <span class="muted when">${escapeHtml(when)}</span>
+        <button class="sessionRename" data-id="${escapeHtml(item.id)}" title="Rename">✎</button>
+        <button class="sessionDelete" data-id="${escapeHtml(item.id)}" title="Delete">×</button>
+      </div>`;
+    })
+    .join("");
 }
 
 export function renderUsage(state: ChatState): string {

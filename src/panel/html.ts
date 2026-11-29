@@ -137,6 +137,39 @@ export function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): s
         cursor: pointer;
       }
       .chips.sent button.citation { font-size: 0.8em; }
+      #sessionsPanel {
+        border-bottom: 1px solid var(--vscode-panel-border, #8884);
+        padding-bottom: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-height: 40vh;
+        overflow-y: auto;
+      }
+      #sessionSearch { width: 100%; }
+      .sessionRow { display: flex; align-items: center; gap: 4px; }
+      .sessionRow.active .sessionOpen { font-weight: 600; }
+      button.sessionOpen {
+        flex: 1;
+        min-width: 0;
+        text-align: left;
+        background: none;
+        color: var(--vscode-foreground);
+        padding: 1px 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      button.sessionOpen:hover { background: var(--vscode-list-hoverBackground); }
+      .sessionRow .when { font-size: 0.75em; flex: 0 0 auto; }
+      button.sessionRename, button.sessionDelete {
+        background: none;
+        color: var(--vscode-descriptionForeground);
+        padding: 0 3px;
+      }
+      button.sessionDelete[data-confirm="1"] { color: var(--vscode-errorForeground); font-weight: 700; }
+      .turn { border-left: 2px solid var(--vscode-panel-border, #8884); padding-left: 6px; }
+      .answer.past { opacity: 0.9; }
       #composer { display: flex; flex-direction: column; gap: 6px; }
       #input { width: 100%; resize: vertical; min-height: 3.5em; }
       [hidden] { display: none !important; }
@@ -146,10 +179,16 @@ export function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): s
     <div class="row toolbar">
       <h1>DeepTutor</h1>
       <select id="capability" title="Capability for the next message"></select>
+      <button id="historyToggle" class="secondary" title="Saved conversations">History</button>
       <button id="newChat" class="secondary" title="Start a new conversation">New</button>
     </div>
     <div id="status" class="muted">waiting for extension host…</div>
+    <section id="sessionsPanel" hidden>
+      <div class="row"><input id="sessionSearch" type="text" placeholder="Search conversations…" /></div>
+      <div id="sessionList"></div>
+    </section>
     <div id="scroll">
+      <section id="history" hidden></section>
       <section id="narration" hidden></section>
       <section id="tools" hidden></section>
       <section id="questions" hidden></section>

@@ -4,6 +4,8 @@ import type { BackendController } from "../backend/vscode-glue";
 import type { AttachmentChip, CapabilityItem, HostToWebview, SourceTarget, WebviewToHost } from "../shared/messages";
 import { toWireAttachments, type ContextAttachment } from "../context/attachments";
 import { planSourceOpen } from "../ui/sources";
+import { SessionApi } from "../sessions/client";
+import { turnsFromDetail } from "../sessions/history";
 import { TurnTransport } from "../transport/transport";
 import type { RuntimeConnectionState } from "../../vendor/upstream/chat/transport/TurnRuntimeClient";
 import type { ServerEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
@@ -21,7 +23,19 @@ export class ChatController {
   private lastSend: { content: string; capability: string } | undefined;
   private post: (message: HostToWebview) => void = () => {};
 
-  constructor(private readonly backend: BackendController) {}
+  private readonly sessions: SessionApi;
+  private currentSessionId: string | undefined;
+
+  constructor(
+    private readonly backend: BackendController,
+    private readonly state: vscode.Memento,
+  ) {
+    this.sessions = new SessionApi(() =>
+      this.backend.port === undefined ? undefined : `http://127.0.0.1:${this.backend.port}`,
+    );
+    // Per-window, not per-user: two windows may sit in different conversations.
+    this.currentSessionId = state.get<string>("deeptutor.currentSession") ?? undefined;
+  }
 
   /** Wire the webview sink once the view exists. */
   attach(post: (message: HostToWebview) => void): void {
@@ -34,6 +48,9 @@ export class ChatController {
     const items = await this.capabilities();
     if (items.length > 0) this.post({ type: "capabilities", items });
     this.publishAttachments();
+    if (this.currentSessionId) {
+      this.post({ type: "sessions", items: await this.listSessions(), currentId: this.currentSessionId });
+    }
   }
 
   async handle(message: WebviewToHost): Promise<void> {
@@ -59,7 +76,39 @@ export class ChatController {
       case "removeAttachment":
         this.pending = this.pending.filter((attachment) => attachment.id !== message.id);
         this.publishAttachments();
+    if (this.currentSessionId) {
+      this.post({ type: "sessions", items: await this.listSessions(), currentId: this.currentSessionId });
+    }
         break;
+      case "listSessions":
+        this.post({
+          type: "sessions",
+          items: message.query ? await this.sessions.search(message.query) : await this.listSessions(),
+          currentId: this.currentSessionId,
+        });
+        break;
+      case "openSession":
+        await this.openSession(message.id);
+        break;
+      case "renameSession":
+        if (await this.sessions.rename(message.id, message.title)) {
+          this.post({ type: "sessions", items: await this.listSessions(), currentId: this.currentSessionId });
+        }
+        break;
+      case "deleteSession": {
+        const removed = await this.sessions.remove(message.id);
+        if (!removed) {
+          this.post({ type: "hostError", category: "backend", message: "Could not delete that conversation." });
+          break;
+        }
+        if (this.currentSessionId === message.id) {
+          this.currentSessionId = undefined;
+          await this.state.update("deeptutor.currentSession", undefined);
+          this.post({ type: "newChat" });
+        }
+        this.post({ type: "sessions", items: await this.listSessions(), currentId: this.currentSessionId });
+        break;
+      }
       case "copy":
         await vscode.env.clipboard.writeText(message.text);
         void vscode.window.setStatusBarMessage("DeepTutor: copied to clipboard", 2000);
@@ -109,6 +158,15 @@ export class ChatController {
       });
       this.pending = [];
       this.publishAttachments();
+      // Remember the conversation as soon as the backend assigns one.
+      const sessionId = transport.ids.sessionId;
+      if (sessionId) {
+        this.currentSessionId = sessionId;
+        await this.state.update("deeptutor.currentSession", sessionId);
+      }
+    if (this.currentSessionId) {
+      this.post({ type: "sessions", items: await this.listSessions(), currentId: this.currentSessionId });
+    }
     } catch (error) {
       this.post({
         type: "hostError",
@@ -138,6 +196,43 @@ export class ChatController {
     this.transport = transport;
     this.port = port;
     return transport;
+  }
+
+  private async listSessions() {
+    return (await this.sessions.list()).map((session) => ({
+      id: session.id,
+      title: session.title,
+      updatedAt: session.updatedAt,
+      capability: session.capability,
+      activeTurnId: session.activeTurnId,
+    }));
+  }
+
+  /**
+   * Load a saved conversation. If the backend still has a turn running for it,
+   * subscribe to that turn instead of pretending the session is idle.
+   */
+  private async openSession(id: string): Promise<void> {
+    const port = await this.backend.ensureRunning();
+    if (port === undefined) {
+      this.post({ type: "hostError", category: "backend", message: "The DeepTutor backend is not available." });
+      return;
+    }
+    const detail = await this.sessions.detail(id);
+    if (!detail) {
+      this.post({ type: "hostError", category: "backend", message: `Could not open conversation ${id}.` });
+      return;
+    }
+
+    this.currentSessionId = id;
+    await this.state.update("deeptutor.currentSession", id);
+    const turns = turnsFromDetail(detail, { baseUrl: `http://127.0.0.1:${port}` });
+    this.post({ type: "history", turns, sessionId: id, activeTurnId: detail.activeTurnId });
+
+    if (detail.activeTurnId) {
+      const transport = await this.ensureTransport(port);
+      transport.subscribeTurn(detail.activeTurnId, 0);
+    }
   }
 
   private async cancel(): Promise<void> {

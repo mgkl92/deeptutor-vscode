@@ -12,7 +12,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // One indirection so the supervisors can push before/after the view resolves.
   const sink = { post: (_message: HostToWebview): void => {} };
   const backend = new BackendController((state) => sink.post({ type: "backendState", state }));
-  const chat = new ChatController(backend);
+  const chat = new ChatController(backend, context.workspaceState);
   const provider = new ChatViewProvider(context.extensionUri, (message) => {
     void chat.handle(message);
   });
