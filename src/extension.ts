@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { BackendController } from "./backend/vscode-glue";
 import { ChatController } from "./panel/ChatController";
 import { ChatViewProvider } from "./panel/ChatViewProvider";
+import { fileAttachment, selectionAttachment, type AttachmentResult } from "./context/attachments";
 import type { HostToWebview } from "./shared/messages";
 
 const VIEW_ID = "deeptutor.chat";
@@ -39,19 +40,47 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
       const selection = editor.selection;
-      const text = editor.document.getText(selection);
-      if (!text.trim()) {
-        void vscode.window.showInformationMessage("The selection is empty.");
+      const fileName = vscode.workspace.asRelativePath(editor.document.uri);
+      const attach = (sensitiveConfirmed: boolean): AttachmentResult =>
+        selectionAttachment({
+          text: editor.document.getText(selection),
+          fileName,
+          absolutePath: editor.document.uri.fsPath,
+          startLine: selection.start.line + 1,
+          endLine: selection.end.line + 1,
+          sensitiveConfirmed,
+        });
+
+      const result = await attachWithConfirmation(attach);
+      if (!result.ok) return;
+
+      await vscode.commands.executeCommand(`${VIEW_ID}.focus`);
+      chat.addAttachment(result.attachment);
+      if (result.attachment.truncated) {
+        void vscode.window.showWarningMessage(
+          `Selection clipped to ${result.attachment.chars} characters (DeepTutor's quote limit).`,
+        );
+      }
+    }),
+    vscode.commands.registerCommand("deeptutor.attachFile", async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        void vscode.window.showInformationMessage("Open a file first.");
         return;
       }
-      provider.post({
-        type: "attachSelection",
-        text,
-        fileName: vscode.workspace.asRelativePath(editor.document.uri),
-        startLine: selection.start.line + 1,
-        endLine: selection.end.line + 1,
-      });
+      const fileName = vscode.workspace.asRelativePath(editor.document.uri);
+      const attach = (sensitiveConfirmed: boolean): AttachmentResult =>
+        fileAttachment({
+          text: editor.document.getText(),
+          fileName,
+          absolutePath: editor.document.uri.fsPath,
+          sensitiveConfirmed,
+        });
+
+      const result = await attachWithConfirmation(attach);
+      if (!result.ok) return;
       await vscode.commands.executeCommand(`${VIEW_ID}.focus`);
+      chat.addAttachment(result.attachment);
     }),
     vscode.commands.registerCommand("deeptutor.stopTurn", async () => {
       await chat.handle({ type: "cancel" });
@@ -68,6 +97,31 @@ export function activate(context: vscode.ExtensionContext): void {
       void vscode.window.showInformationMessage("DeepTutor backend stopped.");
     }),
   );
+}
+
+/**
+ * Attach, asking once about sensitive paths; report anything else and stop.
+ */
+async function attachWithConfirmation(
+  attach: (sensitiveConfirmed: boolean) => AttachmentResult,
+): Promise<AttachmentResult> {
+  const first = attach(false);
+  if (first.ok) return first;
+
+  if (first.reason === "sensitive-unconfirmed") {
+    const choice = await vscode.window.showWarningMessage(first.detail, "Attach anyway");
+    if (choice !== "Attach anyway") {
+      return { ok: false, reason: "sensitive-unconfirmed", detail: "cancelled" };
+    }
+    return attach(true);
+  }
+
+  if (first.reason === "empty") {
+    void vscode.window.showInformationMessage(first.detail);
+  } else {
+    void vscode.window.showWarningMessage(first.detail);
+  }
+  return first;
 }
 
 export function deactivate(): void {

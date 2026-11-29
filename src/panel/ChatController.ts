@@ -1,7 +1,8 @@
 import * as vscode from "vscode";
 
 import type { BackendController } from "../backend/vscode-glue";
-import type { CapabilityItem, HostToWebview, SourceTarget, WebviewToHost } from "../shared/messages";
+import type { AttachmentChip, CapabilityItem, HostToWebview, SourceTarget, WebviewToHost } from "../shared/messages";
+import { toWireAttachments, type ContextAttachment } from "../context/attachments";
 import { planSourceOpen } from "../ui/sources";
 import { TurnTransport } from "../transport/transport";
 import type { RuntimeConnectionState } from "../../vendor/upstream/chat/transport/TurnRuntimeClient";
@@ -16,6 +17,7 @@ export class ChatController {
   private transport: TurnTransport | undefined;
   private port: number | undefined;
   private capabilitiesCache: CapabilityItem[] | undefined;
+  private pending: ContextAttachment[] = [];
   private lastSend: { content: string; capability: string } | undefined;
   private post: (message: HostToWebview) => void = () => {};
 
@@ -31,6 +33,7 @@ export class ChatController {
     this.post({ type: "backendState", state: this.backend.state });
     const items = await this.capabilities();
     if (items.length > 0) this.post({ type: "capabilities", items });
+    this.publishAttachments();
   }
 
   async handle(message: WebviewToHost): Promise<void> {
@@ -53,6 +56,10 @@ export class ChatController {
       case "newChat":
         this.post({ type: "newChat" });
         break;
+      case "removeAttachment":
+        this.pending = this.pending.filter((attachment) => attachment.id !== message.id);
+        this.publishAttachments();
+        break;
       case "copy":
         await vscode.env.clipboard.writeText(message.text);
         void vscode.window.setStatusBarMessage("DeepTutor: copied to clipboard", 2000);
@@ -61,6 +68,16 @@ export class ChatController {
         await this.openSource(message.target);
         break;
     }
+  }
+
+  /** Attach editor context; the panel shows a chip and the host keeps the payload. */
+  addAttachment(attachment: ContextAttachment): void {
+    this.pending = [...this.pending, attachment];
+    this.publishAttachments();
+  }
+
+  publishAttachments(): void {
+    this.post({ type: "attachments", items: this.pending.map(toChip) });
   }
 
   private async send(content: string, capability: string): Promise<void> {
@@ -83,7 +100,15 @@ export class ChatController {
       const transport = await this.ensureTransport(port);
       this.lastSend = { content, capability };
       this.post({ type: "event", event: { type: "session", metadata: {} } as unknown as ServerEvent });
-      transport.startTurn({ capability, content, sessionId: transport.ids.sessionId ?? undefined });
+      const attachments = toWireAttachments(this.pending);
+      transport.startTurn({
+        capability,
+        content,
+        sessionId: transport.ids.sessionId ?? undefined,
+        ...(attachments.length > 0 ? { attachments } : {}),
+      });
+      this.pending = [];
+      this.publishAttachments();
     } catch (error) {
       this.post({
         type: "hostError",
@@ -215,6 +240,19 @@ export class ChatController {
     this.transport?.stop();
     this.transport = undefined;
   }
+}
+
+function toChip(attachment: ContextAttachment): AttachmentChip {
+  return {
+    id: attachment.id,
+    label: attachment.label,
+    path: attachment.path,
+    startLine: attachment.startLine,
+    endLine: attachment.endLine,
+    chars: attachment.chars,
+    truncated: attachment.truncated,
+    kind: attachment.kind,
+  };
 }
 
 async function exists(uri: vscode.Uri): Promise<boolean> {

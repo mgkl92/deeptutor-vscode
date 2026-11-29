@@ -1,4 +1,5 @@
 import type { ServerEvent, StreamEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
+import type { AttachmentChip } from "../shared/messages";
 
 /**
  * Pure "events -> panel state" reducer (spec: chat-surface).
@@ -60,6 +61,11 @@ export interface ChatState {
   /** Highest sequence number seen, for resume. */
   seq: number;
   /**
+   * What this turn was sent with. Kept on the state so a sent message stays
+   * traceable: the chips remain clickable after the turn finishes.
+   */
+  sent: AttachmentChip[];
+  /**
    * Text streamed but not yet classified. DeepTutor streams every round's text
    * as `content` and only says whether that text was narration or the final
    * answer when the round's `progress` marker arrives (call_role). Buffering per
@@ -76,6 +82,7 @@ export const initialState: ChatState = {
   citations: [],
   questions: [],
   seq: 0,
+  sent: [],
   pending: {},
 };
 
@@ -124,10 +131,14 @@ export function reduce(state: ChatState, event: ServerEvent): ChatState {
 }
 
 /** Start of a new turn: keep the conversation, reset the turn-scoped view. */
-export function beginTurn(state: ChatState, options: { capability: string }): ChatState {
+export function beginTurn(
+  state: ChatState,
+  options: { capability: string; attachments?: AttachmentChip[] },
+): ChatState {
   return {
     ...state,
     status: "running",
+    sent: options.attachments ?? [],
     turnId: undefined,
     narration: "",
     answer: "",

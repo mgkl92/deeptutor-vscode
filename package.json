@@ -46,6 +46,10 @@
       {
         "command": "deeptutor.backendStop",
         "title": "DeepTutor: Stop Backend"
+      },
+      {
+        "command": "deeptutor.attachFile",
+        "title": "DeepTutor: Attach Current File as Context"
       }
     ],
     "viewsContainers": {
@@ -115,6 +119,11 @@
         "command": "deeptutor.newChat",
         "key": "ctrl+alt+n",
         "mac": "cmd+alt+n"
+      },
+      {
+        "command": "deeptutor.attachFile",
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f"
       }
     ]
   },

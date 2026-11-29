@@ -6,6 +6,7 @@ import { resolvePort } from "../backend/port";
 import { BackendSupervisor, createSupervisorDeps } from "../backend/supervisor";
 import { TurnTransport } from "../transport/transport";
 import { beginTurn, initialState, reduce, type ChatState } from "../ui/reducer";
+import { fileAttachment, toWireAttachments } from "../context/attachments";
 import type { ServerEvent, StreamEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
 
 /**
@@ -102,6 +103,55 @@ describe.skipIf(!canRun)("backend lifecycle against a real DeepTutor", () => {
     expect((final.seq ?? 0) as number).toBeGreaterThan(0);
 
     // Leave the user's DeepTutor data as we found it.
+    if (final.sessionId) {
+      await fetch(`http://127.0.0.1:${PORT}/api/sessions/${final.sessionId}`, { method: "DELETE" }).catch(() => {});
+    }
+    await owner.stop();
+  }, 240_000);
+
+  it("sends a quote attachment the backend actually reads", async () => {
+    expect(located.ok).toBe(true);
+    if (!located.ok) return;
+
+    const deps = createSupervisorDeps(() => {});
+    const owner = new BackendSupervisor(() => ({ ...config, port: PORT }), deps);
+    await owner.ensureRunning({ timeoutMs: 180_000, pollMs: 1_000 });
+
+    const built = fileAttachment({ text: "The secret word is pangolin.", fileName: "note.txt" });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+
+    let state: ChatState = beginTurn(initialState, { capability: "chat" });
+    const done = new Promise<ChatState>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("turn did not finish in 120s")), 120_000);
+      const transport = new TurnTransport({
+        url: `ws://127.0.0.1:${PORT}/ws`,
+        onEvent: (event: ServerEvent) => {
+          state = reduce(state, event);
+          if (event.type === "done") {
+            clearTimeout(timer);
+            transport.stop();
+            resolve(state);
+          }
+        },
+      });
+      transport.connect();
+      setTimeout(
+        () =>
+          transport.startTurn({
+            capability: "chat",
+            content: "What is the secret word in the attached note? Reply with just that word.",
+            attachments: toWireAttachments([built.attachment]),
+          }),
+        250,
+      );
+    });
+
+    const final = await done;
+    expect(final.status).toBe("completed");
+    // The model can only know this word from the attachment.
+    expect(final.answer.toLowerCase()).toContain("pangolin");
+
     if (final.sessionId) {
       await fetch(`http://127.0.0.1:${PORT}/api/sessions/${final.sessionId}`, { method: "DELETE" }).catch(() => {});
     }

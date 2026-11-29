@@ -116,6 +116,27 @@ export function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): s
       #error .hint { color: var(--vscode-errorForeground); font-weight: 600; margin: 0 0 4px; }
       #error ul.remedies { margin: 4px 0; padding-left: 1.1em; }
       #error code { font-family: var(--vscode-editor-font-family); }
+      .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+      .chips .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.8em;
+        padding: 1px 4px 1px 6px;
+        border: 1px solid var(--vscode-panel-border, #8884);
+        border-radius: 8px;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .chips button.chipRemove {
+        background: none;
+        color: var(--vscode-foreground);
+        padding: 0 2px;
+        cursor: pointer;
+      }
+      .chips.sent button.citation { font-size: 0.8em; }
       #composer { display: flex; flex-direction: column; gap: 6px; }
       #input { width: 100%; resize: vertical; min-height: 3.5em; }
       [hidden] { display: none !important; }
@@ -136,6 +157,7 @@ export function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): s
       <section id="citations" hidden></section>
       <section id="error" hidden></section>
     </div>
+    <div id="attachments" hidden></div>
     <div id="composer">
       <textarea id="input" placeholder="Ask DeepTutor… (Enter to send, Shift+Enter for a new line)"></textarea>
       <div class="row">

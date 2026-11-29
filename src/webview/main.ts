@@ -7,14 +7,16 @@ import {
   reduce,
   type ChatState,
 } from "../ui/reducer";
-import type { CapabilityItem, HostToWebview, WebviewToHost } from "../shared/messages";
+import type { AttachmentChip, CapabilityItem, HostToWebview, WebviewToHost } from "../shared/messages";
 import type { ServerEvent } from "../../vendor/upstream/contracts/generated/turn-protocol";
 import {
   renderAnswer,
   renderCitations,
   renderError,
   renderNarration,
+  renderPending,
   renderQuestions,
+  renderSent,
   renderTools,
   renderUsage,
   statusText,
@@ -39,6 +41,7 @@ let state: ChatState = initialState;
 let capabilities: CapabilityItem[] = [];
 let backendText: string | undefined;
 let selectedCapability = "chat";
+let pending: AttachmentChip[] = [];
 
 const el = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
 
@@ -65,7 +68,7 @@ function paint(): void {
 
   const answer = el("answer");
   if (answer) {
-    const html = renderAnswer(state) + renderUsage(state);
+    const html = renderSent(state) + renderAnswer(state) + renderUsage(state);
     answer.innerHTML = html;
     answer.hidden = html === "";
   }
@@ -75,6 +78,16 @@ function paint(): void {
     const html = renderCitations(state);
     citations.innerHTML = html;
     citations.hidden = html === "";
+  }
+
+  const attachments = el("attachments");
+  if (attachments) {
+    const html = renderPending(pending);
+    attachments.innerHTML = html;
+    attachments.hidden = html === "";
+    for (const button of Array.from(attachments.querySelectorAll<HTMLButtonElement>("button.chipRemove"))) {
+      button.addEventListener("click", () => post({ type: "removeAttachment", id: button.dataset.id ?? "" }));
+    }
   }
 
   const questions = el("questions");
@@ -145,6 +158,16 @@ function submitAnswers(): void {
   });
   if (parts.length === 0) return;
   post({ type: "reply", text: parts.join("\n") });
+  const attachments = el("attachments");
+  if (attachments) {
+    const html = renderPending(pending);
+    attachments.innerHTML = html;
+    attachments.hidden = html === "";
+    for (const button of Array.from(attachments.querySelectorAll<HTMLButtonElement>("button.chipRemove"))) {
+      button.addEventListener("click", () => post({ type: "removeAttachment", id: button.dataset.id ?? "" }));
+    }
+  }
+
   const questions = el("questions");
   if (questions) questions.hidden = true;
 }
@@ -158,7 +181,9 @@ function sendMessage(): void {
   const select = el<HTMLSelectElement>("capability");
   const capability = select?.value || selectedCapability || "chat";
   selectedCapability = capability;
-  state = beginTurn(clearConversationIfDone(state), { capability });
+  const attachments = pending;
+  pending = [];
+  state = beginTurn(clearConversationIfDone(state), { capability, attachments });
   paint();
   post({ type: "send", content, capability });
 }
@@ -206,6 +231,10 @@ window.addEventListener("message", (event: MessageEvent<HostToWebview>) => {
     }
     case "capabilities":
       capabilities = message.items;
+      paint();
+      break;
+    case "attachments":
+      pending = message.items;
       paint();
       break;
     case "event":

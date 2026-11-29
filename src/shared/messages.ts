@@ -9,18 +9,32 @@ export type WebviewToHost =
   | { type: "retry" }
   | { type: "newChat" }
   | { type: "copy"; text: string }
+  | { type: "removeAttachment"; id: string }
   | { type: "openSource"; target: SourceTarget };
 
 /** Messages the extension host sends to the webview. */
 export type HostToWebview =
   | { type: "backendState"; state: unknown }
   | { type: "capabilities"; items: CapabilityItem[] }
+  | { type: "attachments"; items: AttachmentChip[] }
   | { type: "event"; event: ServerEvent }
   | { type: "transportState"; state: string }
   | { type: "hostError"; category: string; message: string; remedies?: string[] }
   | { type: "attachSelection"; text: string; fileName: string; startLine: number; endLine: number }
   | { type: "newChat" }
   | { type: "stopTurn" };
+
+/** What the panel needs to show an attachment; the base64 payload stays in the host. */
+export interface AttachmentChip {
+  id: string;
+  label: string;
+  path: string;
+  startLine?: number;
+  endLine?: number;
+  chars: number;
+  truncated: boolean;
+  kind: "selection" | "file";
+}
 
 export interface CapabilityItem {
   id: string;

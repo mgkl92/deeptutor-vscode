@@ -90,12 +90,13 @@ describe("keybindings", () => {
     }
   });
 
-  it("covers the four panel actions", () => {
+  it("covers the panel actions", () => {
     const bound = bindings.map((binding) => binding.command);
     expect(bound).toEqual(
       expect.arrayContaining([
         "deeptutor.openPanel",
         "deeptutor.sendSelection",
+        "deeptutor.attachFile",
         "deeptutor.stopTurn",
         "deeptutor.newChat",
       ]),

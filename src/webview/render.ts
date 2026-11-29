@@ -1,4 +1,5 @@
 import type { ChatState } from "../ui/reducer";
+import type { AttachmentChip } from "../shared/messages";
 
 /**
  * Pure renderers for the panel. Strings in, HTML strings out; no DOM access, so
@@ -108,6 +109,30 @@ export function renderError(state: ChatState): string {
   return `<p class="hint">${escapeHtml(hints[state.error.category] ?? "")}</p>
     <p>${escapeHtml(state.error.message)}</p>
     ${remedies ? `<ul class="remedies">${remedies}</ul>` : ""}`;
+}
+
+/** Pending context, each with a remove affordance. */
+export function renderPending(items: AttachmentChip[]): string {
+  if (items.length === 0) return "";
+  const chips = items
+    .map(
+      (item) =>
+        `<span class="chip" title="${escapeHtml(`${item.path} · ${item.chars} chars${item.truncated ? " (clipped)" : ""}`)}">${escapeHtml(item.label)}${item.truncated ? " ✂" : ""} <button class="chipRemove" data-id="${escapeHtml(item.id)}" title="Remove">×</button></span>`,
+    )
+    .join("");
+  return `<div class="chips">${chips}</div>`;
+}
+
+/** What the turn was sent with: clickable so the source stays reachable. */
+export function renderSent(state: ChatState): string {
+  if (state.sent.length === 0) return "";
+  const chips = state.sent
+    .map(
+      (item, index) =>
+        `<button class="citation sent" data-sent="${index}" title="${escapeHtml(item.path)}">${escapeHtml(item.label)}${item.truncated ? " ✂" : ""}</button>`,
+    )
+    .join("");
+  return `<div class="chips sent">${chips}</div>`;
 }
 
 export function renderUsage(state: ChatState): string {
