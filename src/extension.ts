@@ -20,6 +20,13 @@ export function activate(context: vscode.ExtensionContext): void {
   sink.post = (message) => provider.post(message);
   chat.attach((message) => sink.post(message));
 
+  // Honor the autoStart setting (declared in the manifest, so it must do something):
+  // warm the backend up in the background. Failures are reported only when the
+  // user actually asks for a turn, so activating the extension never nags.
+  if (vscode.workspace.getConfiguration("deeptutor.backend").get<boolean>("autoStart", true)) {
+    void backend.ensureRunning();
+  }
+
   context.subscriptions.push(
     backend,
     chat,

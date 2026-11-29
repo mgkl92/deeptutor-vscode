@@ -171,11 +171,6 @@ export function markBackendFailure(state: ChatState, message: string, remedies?:
   };
 }
 
-export function markStopped(state: ChatState): ChatState {
-  if (state.status === "completed" || state.status === "failed") return state;
-  return state.status === "idle" ? state : { ...state, status: "completed" };
-}
-
 export function clearConversation(state: ChatState): ChatState {
   return { ...initialState, status: "idle", seq: state.seq };
 }

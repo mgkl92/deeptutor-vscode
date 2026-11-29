@@ -1,0 +1,26 @@
+DeepTutor for VS Code (unofficial)
+Copyright 2026 the contributors of this repository
+
+This product is an unofficial client for DeepTutor and is not affiliated with,
+endorsed by, or supported by HKUDS or the DeepTutor project.
+
+It includes code copied from DeepTutor
+(https://github.com/HKUDS/DeepTutor), which is licensed under the
+Apache License, Version 2.0:
+
+  vendor/upstream/contracts/generated/turn-protocol.ts
+  vendor/upstream/contracts/parse/turn-command.ts
+  vendor/upstream/contracts/parse/turn-event.ts
+  vendor/upstream/chat/model/protocol.ts
+  vendor/upstream/chat/transport/TurnRuntimeClient.ts
+  vendor/upstream/chat/transport/socket.ts
+  vendor/upstream/chat/transport/reconnect-policy.ts
+  vendor/upstream/chat/transport/command-delivery.ts
+  vendor/upstream/lib/quote-attachments.ts
+
+Upstream revision: 122cd9846e692fe8e5637815a626e906d4f7dc9c (see
+vendor/upstream/UPSTREAM.md). Modifications to those files are limited to import
+paths and line endings, documented in the same file.
+
+The DeepTutor name refers to the software this extension talks to. It is not
+used as this project's own branding.

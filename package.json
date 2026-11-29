@@ -1,7 +1,7 @@
 {
   "name": "deeptutor-vscode",
   "displayName": "DeepTutor (unofficial)",
-  "description": "Unofficial VS Code client for DeepTutor — chat, research and knowledge-base Q&A from your editor.",
+  "description": "Unofficial VS Code client for DeepTutor: chat, research and questions over your own knowledge bases, with citations, saved conversations and Markdown export.",
   "version": "0.0.1",
   "private": true,
   "publisher": "mgkl92",
@@ -155,5 +155,23 @@
     "esbuild": "^0.23.0",
     "typescript": "^5.5.0",
     "vitest": "^2.0.0"
-  }
+  },
+  "keywords": [
+    "deeptutor",
+    "tutor",
+    "learning",
+    "research",
+    "rag",
+    "knowledge-base",
+    "chat",
+    "education"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mgkl92/deeptutor-vscode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mgkl92/deeptutor-vscode/issues"
+  },
+  "homepage": "https://github.com/mgkl92/deeptutor-vscode#readme"
 }

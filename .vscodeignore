@@ -18,3 +18,5 @@ vitest.config.ts
 esbuild.js
 .gitignore
 .gitattributes
+test/**
+.github/**

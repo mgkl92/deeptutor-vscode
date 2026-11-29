@@ -27,6 +27,11 @@ jobs:
       - name: Bundle
         run: npm run build
 
+      # Release gates (task 9.3): the planning artifacts are as much a contract
+      # as the wire protocol, so a stale or invalid change fails the build.
+      - name: OpenSpec validation
+        run: npx --yes @fission-ai/openspec@2.2.0 validate --all --strict
+
       # The manifest test asserts the built entry points exist, so the bundle
       # has to exist first.
       - name: Unit tests
