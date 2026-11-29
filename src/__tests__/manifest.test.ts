@@ -59,6 +59,8 @@ describe("extension manifest", () => {
   });
 
   it("points main at a bundle the build actually produces", () => {
+    // Runs after `npm run build` in both the CI workflow and `npm run ci`:
+    // this asserts the packaged artefact, not the source tree.
     expect(manifest.main).toBe("./dist/extension.js");
     expect(existsSync(join(root, "dist", "extension.js"))).toBe(true);
     expect(existsSync(join(root, "dist", "webview", "main.js"))).toBe(true);

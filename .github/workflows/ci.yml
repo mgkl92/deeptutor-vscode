@@ -24,8 +24,10 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Unit tests
-        run: npm test
-
       - name: Bundle
         run: npm run build
+
+      # The manifest test asserts the built entry points exist, so the bundle
+      # has to exist first.
+      - name: Unit tests
+        run: npm test
