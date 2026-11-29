@@ -1,5 +1,7 @@
 # DeepTutor for VS Code (unofficial)
 
+[![ci](https://github.com/mgkl92/deeptutor-vscode/actions/workflows/ci.yml/badge.svg)](https://github.com/mgkl92/deeptutor-vscode/actions/workflows/ci.yml)
+
 An **unofficial** VS Code client for [DeepTutor](https://github.com/HKUDS/DeepTutor) — a
 learning and research agent runtime with retrieval over your own knowledge bases and an
 auditable memory. This extension puts its chat, research and question capabilities in the
