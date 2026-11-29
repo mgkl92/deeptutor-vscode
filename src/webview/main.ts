@@ -141,6 +141,12 @@ function paint(): void {
   }
   if (send) send.disabled = state.status === "waiting_input" || busy;
 
+  const save = el("saveAnswer") as HTMLButtonElement | null;
+  if (save) {
+    save.hidden = state.answer.trim() === "";
+    save.onclick = () => post({ type: "saveAnswer" });
+  }
+
   const copy = el("copyAnswer") as HTMLButtonElement | null;
   if (copy) {
     copy.hidden = state.answer.trim() === "";

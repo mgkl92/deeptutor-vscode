@@ -1,9 +1,15 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 import * as vscode from "vscode";
 
 import type { BackendController } from "../backend/vscode-glue";
 import type { AttachmentChip, CapabilityItem, HostToWebview, SourceTarget, WebviewToHost } from "../shared/messages";
 import { toWireAttachments, type ContextAttachment } from "../context/attachments";
 import { planSourceOpen } from "../ui/sources";
+import { answerMarkdown, sessionMarkdown, suggestFileName } from "../artifacts/markdown";
+import { applyConflictChoice, decideTarget, writeArtifact, type ConflictChoice } from "../artifacts/write";
+import type { HistoryTurn } from "../sessions/history";
+import { initialState, reduce, type ChatState } from "../ui/reducer";
 import { SessionApi } from "../sessions/client";
 import { turnsFromDetail } from "../sessions/history";
 import { TurnTransport } from "../transport/transport";
@@ -25,6 +31,9 @@ export class ChatController {
 
   private readonly sessions: SessionApi;
   private currentSessionId: string | undefined;
+  /** Mirror of the panel's state, so saving does not depend on the webview being awake. */
+  private uiState: ChatState = initialState;
+  private historyTurns: HistoryTurn[] = [];
 
   constructor(
     private readonly backend: BackendController,
@@ -109,6 +118,12 @@ export class ChatController {
         this.post({ type: "sessions", items: await this.listSessions(), currentId: this.currentSessionId });
         break;
       }
+      case "saveAnswer":
+        await this.saveAnswer();
+        break;
+      case "exportSession":
+        await this.exportSession();
+        break;
       case "copy":
         await vscode.env.clipboard.writeText(message.text);
         void vscode.window.setStatusBarMessage("DeepTutor: copied to clipboard", 2000);
@@ -182,7 +197,10 @@ export class ChatController {
 
     const transport = new TurnTransport({
       url: `ws://127.0.0.1:${port}/ws`,
-      onEvent: (event) => this.post({ type: "event", event }),
+      onEvent: (event) => {
+        this.uiState = reduce(this.uiState, event);
+        this.post({ type: "event", event });
+      },
       onState: (state) => this.post({ type: "transportState", state: state as RuntimeConnectionState }),
       onDiagnostic: (line) => console.log(`[transport] ${line}`),
       onIncompatible: ({ expected, received }) =>
@@ -227,12 +245,135 @@ export class ChatController {
     this.currentSessionId = id;
     await this.state.update("deeptutor.currentSession", id);
     const turns = turnsFromDetail(detail, { baseUrl: `http://127.0.0.1:${port}` });
+    this.historyTurns = turns;
+    this.uiState = { ...initialState, history: turns, status: "idle" };
     this.post({ type: "history", turns, sessionId: id, activeTurnId: detail.activeTurnId });
 
     if (detail.activeTurnId) {
       const transport = await this.ensureTransport(port);
       transport.subscribeTurn(detail.activeTurnId, 0);
     }
+  }
+
+  /** Save the current answer as Markdown (spec: artifact-capture 8.1). */
+  async saveAnswer(): Promise<void> {
+    const state = this.uiState;
+    if (!state.answer.trim()) {
+      void vscode.window.showInformationMessage("There is no answer to save yet.");
+      return;
+    }
+    const document = answerMarkdown({
+      question: this.lastSend?.content ?? state.history.at(-1)?.question ?? "Conversation",
+      answer: state.answer,
+      sent: state.sent,
+      tools: state.tools,
+      citations: state.citations,
+      at: new Date().toISOString(),
+    });
+    await this.writeDocument(document, suggestFileName({ question: this.lastSend?.content ?? "" }));
+  }
+
+  /** Export the whole conversation (spec: artifact-capture 8.1). */
+  async exportSession(): Promise<void> {
+    const turns = this.historyTurns.length > 0 ? this.historyTurns : this.uiState.history;
+    const live = this.uiState.answer.trim()
+      ? [
+          ...turns,
+          {
+            id: "live",
+            question: this.lastSend?.content ?? "",
+            questionAttachments: this.uiState.sent,
+            answer: this.uiState.answer,
+            tools: this.uiState.tools,
+          },
+        ]
+      : turns;
+    if (live.length === 0) {
+      void vscode.window.showInformationMessage("There is nothing to export yet.");
+      return;
+    }
+    const title = this.uiState.title ?? (this.lastSend?.content ?? "Conversation").slice(0, 60);
+    const document = sessionMarkdown({
+      title,
+      turns: live,
+      citations: this.uiState.citations,
+      at: new Date().toISOString(),
+    });
+    await this.writeDocument(document, suggestFileName({ question: title }));
+  }
+
+  private async writeDocument(content: string, suggested: string): Promise<void> {
+    const roots = (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath);
+    if (roots.length === 0) {
+      void vscode.window.showWarningMessage("Open a folder before saving files.");
+      return;
+    }
+
+    const answer = await vscode.window.showInputBox({
+      title: "Save as",
+      prompt: "Path inside the workspace",
+      value: join(".deeptutor", suggested),
+      valueSelection: [0, suggested.length],
+    });
+    if (answer === undefined) return;
+
+    const decision = decideTarget({ path: answer, roots, isAbsolute });
+    if (!decision.ok) {
+      void vscode.window.showWarningMessage(decision.detail);
+      return;
+    }
+
+    let target: { path: string; mode: "create" | "overwrite" | "append" } = { path: decision.path, mode: "create" };
+    if (existsSync(decision.path)) {
+      const choice = await this.askConflict(decision.path);
+      if (!choice) return;
+      const applied = applyConflictChoice(decision.path, choice, (candidate) => existsSync(candidate));
+      if (!applied) return;
+      target = applied;
+    }
+
+    try {
+      mkdirSync(dirname(target.path), { recursive: true });
+    } catch {
+      // A read-only parent surfaces in the write outcome below.
+    }
+
+    const outcome = writeArtifact(target, content, {
+      read: (path) => {
+        try {
+          return readFileSync(path, "utf8");
+        } catch {
+          return undefined;
+        }
+      },
+      write: (path, text) => writeFileSync(path, text, "utf8"),
+    });
+
+    if (!outcome.ok) {
+      const pick = await vscode.window.showErrorMessage(
+        `Could not save the file: ${outcome.detail}`,
+        "Copy to clipboard",
+      );
+      if (pick === "Copy to clipboard") await vscode.env.clipboard.writeText(content);
+      return;
+    }
+
+    const document = await vscode.workspace.openTextDocument(vscode.Uri.file(outcome.path));
+    await vscode.window.showTextDocument(document, { preview: false });
+    void vscode.window.showInformationMessage(`Saved (${outcome.mode}) ${vscode.workspace.asRelativePath(outcome.path)}`);
+  }
+
+  private async askConflict(path: string): Promise<ConflictChoice | undefined> {
+    const picked = await vscode.window.showQuickPick(
+      [
+        { label: "Append", description: "keep the existing file, add this at the end", choice: "append" as ConflictChoice },
+        { label: "Overwrite", description: "replace the existing file", choice: "overwrite" as ConflictChoice },
+        { label: "Save with a new name", description: "write next to it instead", choice: "rename" as ConflictChoice },
+        { label: "Cancel", description: "write nothing", choice: "cancel" as ConflictChoice },
+      ],
+      { title: `${vscode.workspace.asRelativePath(path)} already exists` },
+    );
+    return picked?.choice;
   }
 
   private async cancel(): Promise<void> {

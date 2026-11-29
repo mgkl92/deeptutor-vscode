@@ -50,6 +50,14 @@
       {
         "command": "deeptutor.attachFile",
         "title": "DeepTutor: Attach Current File as Context"
+      },
+      {
+        "command": "deeptutor.saveAnswer",
+        "title": "DeepTutor: Save Answer as Markdown"
+      },
+      {
+        "command": "deeptutor.exportSession",
+        "title": "DeepTutor: Export Conversation as Markdown"
       }
     ],
     "viewsContainers": {

@@ -85,6 +85,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("deeptutor.stopTurn", async () => {
       await chat.handle({ type: "cancel" });
     }),
+    vscode.commands.registerCommand("deeptutor.saveAnswer", async () => {
+      await chat.saveAnswer();
+    }),
+    vscode.commands.registerCommand("deeptutor.exportSession", async () => {
+      await chat.exportSession();
+    }),
     vscode.commands.registerCommand("deeptutor.backendStart", async () => {
       await backend.ensureRunning();
       provider.post({ type: "backendState", state: backend.state });

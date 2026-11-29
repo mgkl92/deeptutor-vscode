@@ -15,6 +15,8 @@ export type WebviewToHost =
   | { type: "openSession"; id: string }
   | { type: "renameSession"; id: string; title: string }
   | { type: "deleteSession"; id: string }
+  | { type: "saveAnswer" }
+  | { type: "exportSession" }
   | { type: "openSource"; target: SourceTarget };
 
 /** Messages the extension host sends to the webview. */

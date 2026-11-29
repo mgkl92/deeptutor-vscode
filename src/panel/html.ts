@@ -203,6 +203,7 @@ export function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): s
         <button id="send">Send</button>
         <button id="stop" class="secondary" hidden>Stop</button>
         <button id="copyAnswer" class="secondary" hidden>Copy answer</button>
+        <button id="saveAnswer" class="secondary" hidden>Save…</button>
       </div>
     </div>
     <script nonce="${nonce}" src="${scriptUri}"></script>
